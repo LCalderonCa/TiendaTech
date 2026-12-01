@@ -1,0 +1,52 @@
+@* Marcadores de carga (skeleton) mientras llegan los datos de la API. Tipo: productos | producto | lista *@
+<div class="tt-skel-wrap" aria-busy="true" aria-label="Cargando">
+    @switch (Tipo)
+    {
+        case "producto":
+            <div class="row g-4">
+                <div class="col-lg-6"><div class="card p-3"><div class="tt-skel tt-skel-img"></div></div></div>
+                <div class="col-lg-6">
+                    <div class="tt-skel tt-skel-linea w-25"></div>
+                    <div class="tt-skel tt-skel-titulo w-75"></div>
+                    <div class="tt-skel tt-skel-linea w-50"></div>
+                    <div class="tt-skel tt-skel-precio"></div>
+                    <div class="tt-skel tt-skel-bloque"></div>
+                    <div class="tt-skel tt-skel-boton"></div>
+                </div>
+            </div>
+            break;
+        case "lista":
+            for (var i = 0; i < Cantidad; i++)
+            {
+                <div class="card mb-2 p-3 d-flex flex-row justify-content-between">
+                    <div class="w-50"><div class="tt-skel tt-skel-linea w-50"></div><div class="tt-skel tt-skel-linea w-75 mb-0"></div></div>
+                    <div class="w-25"><div class="tt-skel tt-skel-linea"></div><div class="tt-skel tt-skel-linea w-50 ms-auto mb-0"></div></div>
+                </div>
+            }
+            break;
+        default:
+            <div class="row g-3">
+                @for (var i = 0; i < Cantidad; i++)
+                {
+                    <div class="@Columna">
+                        <div class="card tt-card h-100">
+                            <div class="tt-skel tt-skel-img rounded-0"></div>
+                            <div class="card-body">
+                                <div class="tt-skel tt-skel-linea w-50"></div>
+                                <div class="tt-skel tt-skel-linea"></div>
+                                <div class="tt-skel tt-skel-linea w-75"></div>
+                                <div class="tt-skel tt-skel-precio mb-0"></div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+            break;
+    }
+</div>
+
+@code {
+    [Parameter] public string Tipo { get; set; } = "productos";
+    [Parameter] public int Cantidad { get; set; } = 6;
+    [Parameter] public string Columna { get; set; } = "col-6 col-md-4";
+}

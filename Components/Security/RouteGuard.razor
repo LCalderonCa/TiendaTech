@@ -1,0 +1,53 @@
+@implements IDisposable
+@using System.Reflection
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+@*
+    Protege las rutas en un solo lugar (tecnica del ejemplo del curso).
+    Diferencia: la tienda tiene paginas publicas (catalogo, producto, login, registro),
+    asi que solo se exige sesion en las paginas marcadas con @attribute [RequiereSesion].
+*@
+
+@if (isLoading)
+{
+    <div class="container py-5 text-center text-muted"><div class="spinner-border"></div></div>
+}
+else if (!requiereSesion || isAuthenticated)
+{
+    <RouteView RouteData="@RouteData" DefaultLayout="@typeof(Layout.MainLayout)" />
+}
+else
+{
+    <LayoutView Layout="@typeof(Layout.MainLayout)">
+        <RedirectToLogin />
+    </LayoutView>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public RouteData RouteData { get; set; } = default!;
+
+    private bool isLoading = true;
+    private bool isAuthenticated;
+    private bool requiereSesion;
+
+    protected override void OnInitialized() => AuthStateProvider.AuthenticationStateChanged += AlCambiarSesion;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        requiereSesion = RouteData.PageType.GetCustomAttribute<RequiereSesionAttribute>() is not null;
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+        isLoading = false;
+    }
+
+    private async void AlCambiarSesion(Task<AuthenticationState> tarea)
+    {
+        var state = await tarea;
+        isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => AuthStateProvider.AuthenticationStateChanged -= AlCambiarSesion;
+}

@@ -1,6 +1,7 @@
 @page "/carrito"
+@attribute [RequiereSesion]
 @inject ApiClient Api
-@inject Sesion Sesion
+@inject Notificaciones Notif
 @inject NavigationManager Nav
 
 <PageTitle>Carrito - TiendaTech</PageTitle>
@@ -13,7 +14,7 @@
     {
         if (error is null)
         {
-            <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+            <Esqueleto Tipo="lista" Cantidad="3" />
         }
     }
     else if (!activos.Any() && !guardados.Any())
@@ -53,8 +54,8 @@
                                             <div class="small text-danger">Stock online disponible: @i.StockDisponible (puedes elegir recojo en tienda)</div>
                                         }
                                         <div class="d-flex flex-wrap gap-3 mt-1 small">
-                                            <button class="btn btn-link btn-sm p-0" disabled="@ocupado" @onclick='() => Accion(() => Api.ActualizarItemAsync(i.Id, estado: "GUARDADO"))'>Guardar para después</button>
-                                            <button class="btn btn-link btn-sm p-0 text-danger" disabled="@ocupado" @onclick="() => Accion(() => Api.EliminarItemAsync(i.Id))">Eliminar</button>
+                                            <button class="btn btn-link btn-sm p-0" disabled="@ocupado" @onclick='() => Accion(() => Api.ActualizarItemAsync(i.Id, estado: "GUARDADO"), "Guardado para después")'>Guardar para después</button>
+                                            <button class="btn btn-link btn-sm p-0 text-danger" disabled="@ocupado" @onclick='() => Accion(() => Api.EliminarItemAsync(i.Id), "Producto eliminado")'>Eliminar</button>
                                         </div>
                                     </div>
                                     <div class="input-group input-group-sm tt-cantidad">
@@ -89,8 +90,8 @@
                                         <a class="fw-semibold text-decoration-none" href="@($"/producto/{i.Slug}")">@i.Nombre</a>
                                         <div class="small">@Formato.Soles(i.Precio) · @i.Cantidad u.</div>
                                     </div>
-                                    <button class="btn btn-sm btn-outline-primary" disabled="@ocupado" @onclick='() => Accion(() => Api.ActualizarItemAsync(i.Id, estado: "ACTIVO"))'>Mover al carrito</button>
-                                    <button class="btn btn-sm btn-link text-danger" disabled="@ocupado" @onclick="() => Accion(() => Api.EliminarItemAsync(i.Id))">Eliminar</button>
+                                    <button class="btn btn-sm btn-outline-primary" disabled="@ocupado" @onclick='() => Accion(() => Api.ActualizarItemAsync(i.Id, estado: "ACTIVO"), "Producto movido al carrito")'>Mover al carrito</button>
+                                    <button class="btn btn-sm btn-link text-danger" disabled="@ocupado" @onclick='() => Accion(() => Api.EliminarItemAsync(i.Id), "Producto eliminado")'>Eliminar</button>
                                 </li>
                             }
                         </ul>
@@ -131,20 +132,19 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Sesion.Autenticado)
-        {
-            Nav.NavigateTo("/login?volver=%2Fcarrito");
-            return;
-        }
         try { carrito = await Api.CarritoAsync(); }
         catch (ApiException e) { error = e.Message; }
     }
 
-    private async Task Accion(Func<Task<CarritoDto>> llamada)
+    private async Task Accion(Func<Task<CarritoDto>> llamada, string? exito = null)
     {
         ocupado = true;
         error = null;
-        try { carrito = await llamada(); }
+        try
+        {
+            carrito = await llamada();
+            if (exito is not null) Notif.Exito(exito);
+        }
         catch (ApiException e) { error = e.Message; }
         finally { ocupado = false; }
     }

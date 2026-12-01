@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using TiendaTech.Components.Security;
 
 namespace TiendaTech.Services;
 
@@ -11,25 +12,11 @@ public class ApiException(string mensaje, int status) : Exception(mensaje)
 }
 
 /// <summary>Cliente de la API del backend (JHipster). Una funcion por endpoint.</summary>
-public class ApiClient(HttpClient http, Sesion sesion)
+public class ApiClient(HttpClient http, JwtAuthenticationStateProvider autenticacion)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /* ------------------------------ autenticacion ------------------------------ */
-
-    public async Task IniciarSesionAsync(LoginForm form)
-    {
-        var token = await Enviar<JsonElement>(HttpMethod.Post, "api/authenticate", form, auth: false);
-        var jwt = token.GetProperty("id_token").GetString()!;
-        using var req = new HttpRequestMessage(HttpMethod.Get, "api/account");
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
-        var resp = await http.SendAsync(req);
-        resp.EnsureSuccessStatusCode();
-        var cuenta = (await resp.Content.ReadFromJsonAsync<Cuenta>(Json))!;
-        await sesion.IniciarAsync(jwt, cuenta.Login, cuenta.FirstName ?? cuenta.Login);
-        var carrito = await CarritoAsync();
-        sesion.ActualizarCarrito(carrito.CantidadActiva);
-    }
+    /* ------------------------------ registro ------------------------------ */
 
     public Task<Perfil> RegistrarAsync(RegistroForm f) =>
         Enviar<Perfil>(HttpMethod.Post, "api/tienda/publico/registro", new
@@ -93,7 +80,7 @@ public class ApiClient(HttpClient http, Sesion sesion)
     private async Task<CarritoDto> ConCarrito(Task<CarritoDto> t)
     {
         var c = await t;
-        sesion.ActualizarCarrito(c.CantidadActiva);
+        autenticacion.ActualizarCarrito(c.CantidadActiva);
         return c;
     }
 
@@ -105,7 +92,7 @@ public class ApiClient(HttpClient http, Sesion sesion)
     {
         var p = await Enviar<PedidoDetalle>(HttpMethod.Post, "api/tienda/checkout", f);
         var c = await CarritoAsync();
-        sesion.ActualizarCarrito(c.CantidadActiva);
+        autenticacion.ActualizarCarrito(c.CantidadActiva);
         return p;
     }
 
@@ -125,8 +112,8 @@ public class ApiClient(HttpClient http, Sesion sesion)
         if (cuerpo is not null) req.Content = JsonContent.Create(cuerpo, cuerpo.GetType(), options: Json);
         if (auth)
         {
-            if (sesion.Token is null) throw new ApiException("Debes iniciar sesión", 401);
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", sesion.Token);
+            if (autenticacion.Token is null) throw new ApiException("Debes iniciar sesión", 401);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", autenticacion.Token);
         }
 
         HttpResponseMessage resp;
@@ -143,6 +130,7 @@ public class ApiClient(HttpClient http, Sesion sesion)
         {
             if (resp.IsSuccessStatusCode)
             {
+                if (auth) await autenticacion.RenovarSesionAsync();   // actividad: renueva los 30 minutos
                 return (await resp.Content.ReadFromJsonAsync<T>(Json))!;
             }
             var mensaje = await LeerError(resp);
@@ -150,12 +138,8 @@ public class ApiClient(HttpClient http, Sesion sesion)
             {
                 if (auth)
                 {
-                    await sesion.CerrarAsync();
+                    await autenticacion.ExpireSessionAsync();   // token rechazado: mismo cierre que el tiempo agotado
                     mensaje = "Tu sesión expiró. Vuelve a iniciar sesión.";
-                }
-                else if (url == "api/authenticate")
-                {
-                    mensaje = "Correo o contraseña incorrectos";
                 }
             }
             throw new ApiException(mensaje, (int)resp.StatusCode);

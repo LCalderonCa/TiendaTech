@@ -1,0 +1,34 @@
+@implements IDisposable
+@inject Notificaciones Notif
+
+<div class="tt-toasts" aria-live="polite">
+    @foreach (var n in Notif.Items)
+    {
+        <div class="tt-toast tt-toast-@n.Tipo" role="status" @key="n.Id">
+            <i class="bi @Icono(n.Tipo) fs-5"></i>
+            <div class="flex-grow-1">
+                <div>@n.Mensaje</div>
+                @if (n.Enlace is not null)
+                {
+                    <a class="fw-semibold small" href="@n.Enlace" @onclick="() => Notif.Quitar(n.Id)">@n.TextoEnlace <i class="bi bi-arrow-right"></i></a>
+                }
+            </div>
+            <button type="button" class="btn-close btn-sm" aria-label="Cerrar" @onclick="() => Notif.Quitar(n.Id)"></button>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Notif.Cambio += Refrescar;
+
+    private void Refrescar() => _ = InvokeAsync(StateHasChanged);
+
+    private static string Icono(string tipo) => tipo switch
+    {
+        "success" => "bi-check-circle-fill",
+        "danger" => "bi-exclamation-triangle-fill",
+        _ => "bi-info-circle-fill"
+    };
+
+    public void Dispose() => Notif.Cambio -= Refrescar;
+}

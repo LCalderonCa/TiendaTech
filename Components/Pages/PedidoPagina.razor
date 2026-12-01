@@ -1,6 +1,6 @@
 @page "/mis-pedidos/{Id:long}"
+@attribute [RequiereSesion]
 @inject ApiClient Api
-@inject Sesion Sesion
 @inject NavigationManager Nav
 
 <PageTitle>Pedido @pedido?.NroPedido - TiendaTech</PageTitle>
@@ -18,7 +18,7 @@
     {
         if (error is null)
         {
-            <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+            <Esqueleto Tipo="lista" Cantidad="4" />
         }
     }
     else
@@ -32,7 +32,8 @@
                 <span class="fs-5"><EstadoBadge Estado="@pedido.Estado" /></span>
                 @if (pedido.Estado == "PENDIENTE_PAGO" && pedido.FechaExpiracion > DateTimeOffset.UtcNow)
                 {
-                    <a class="btn btn-success" href="@($"/pago/{pedido.Id}")">Pagar (vence @(Formato.Fecha(pedido.FechaExpiracion)[11..]))</a>
+                    <CuentaRegresiva Vence="pedido.FechaExpiracion" AlVencer="StateHasChanged" />
+                    <a class="btn btn-success" href="@($"/pago/{pedido.Id}")">Pagar ahora</a>
                 }
             </div>
         </div>
@@ -66,6 +67,8 @@
                 <div class="card mb-3">
                     <div class="card-header">Seguimiento</div>
                     <div class="card-body">
+                        <SeguimientoPedido Estado="@pedido.Estado" TipoEntrega="@pedido.TipoEntrega" Historial="pedido.Historial" />
+                        <h3 class="h6 mt-4">Historial</h3>
                         <ul class="tt-timeline">
                             @foreach (var h in pedido.Historial)
                             {
@@ -138,14 +141,19 @@
                     <div class="card mb-3">
                         <div class="card-body small">
                             <h2 class="h6">Comprobantes</h2>
-                            @foreach (var c in pedido.Comprobantes)
+                            @for (var i = 0; i < pedido.Comprobantes.Count; i++)
                             {
+                                var c = pedido.Comprobantes[i];
+                                var indice = i;
                                 <div class="d-flex justify-content-between">
                                     <span class="fw-semibold">@(c.Tipo == "NOTA_CREDITO" ? "Nota de crédito" : c.Tipo == "FACTURA" ? "Factura" : "Boleta") @c.Serie-@c.Numero.ToString("D8")</span>
                                     <span>@Formato.Soles(c.Total)</span>
                                 </div>
                                 <div class="text-muted">@c.Receptor</div>
-                                <div class="mb-2"><EstadoBadge Estado="@c.EstadoSunat" /> <span class="text-muted">@Formato.Fecha(c.Fecha)</span></div>
+                                <div class="mb-2 d-flex justify-content-between align-items-center">
+                                    <span><EstadoBadge Estado="@c.EstadoSunat" /> <span class="text-muted">@Formato.Fecha(c.Fecha)</span></span>
+                                    <a class="btn btn-sm btn-outline-primary" href="@($"/mis-pedidos/{pedido.Id}/comprobante/{indice}")"><i class="bi bi-printer"></i> Ver</a>
+                                </div>
                             }
                         </div>
                     </div>
@@ -164,11 +172,6 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!Sesion.Autenticado)
-        {
-            Nav.NavigateTo("/login?volver=" + Uri.EscapeDataString($"/mis-pedidos/{Id}"));
-            return;
-        }
         try { pedido = await Api.PedidoAsync(Id); }
         catch (ApiException e) { error = e.Message; }
     }

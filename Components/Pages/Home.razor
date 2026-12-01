@@ -39,6 +39,7 @@
         <h2 class="h4 m-0">Ofertas destacadas</h2>
         <a href="/catalogo?ofertas=true">Ver todas <i class="bi bi-arrow-right"></i></a>
     </div>
+    @if (cargando) { <Esqueleto Cantidad="4" Columna="col-6 col-md-4 col-lg-3" /> }
     <div class="row g-3 mb-5">
         @foreach (var p in ofertas)
         {
@@ -50,6 +51,7 @@
         <h2 class="h4 m-0">Lo más nuevo</h2>
         <a href="/catalogo">Ver catálogo <i class="bi bi-arrow-right"></i></a>
     </div>
+    @if (cargando) { <Esqueleto Cantidad="4" Columna="col-6 col-md-4 col-lg-3" /> }
     <div class="row g-3">
         @foreach (var p in nuevos)
         {
@@ -63,6 +65,7 @@
     private List<ProductoCard> ofertas = [];
     private List<ProductoCard> nuevos = [];
     private string? error;
+    private bool cargando = true;
 
     protected override async Task OnInitializedAsync()
     {
@@ -73,6 +76,7 @@
             nuevos = (await Api.ProductosAsync(null, null, null, false, "recientes", 0, 8)).Items;
         }
         catch (ApiException e) { error = e.Message; }
+        finally { cargando = false; }
     }
 
     private static string Icono(string slug) => slug switch

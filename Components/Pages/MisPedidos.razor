@@ -1,6 +1,6 @@
 @page "/mis-pedidos"
+@attribute [RequiereSesion]
 @inject ApiClient Api
-@inject Sesion Sesion
 @inject NavigationManager Nav
 
 <PageTitle>Mis pedidos - TiendaTech</PageTitle>
@@ -13,7 +13,7 @@
     {
         if (error is null)
         {
-            <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+            <Esqueleto Tipo="lista" Cantidad="5" />
         }
     }
     else if (pedidos.Count == 0)
@@ -39,6 +39,7 @@
                         <EstadoBadge Estado="@p.Estado" />
                         @if (p.Estado == "PENDIENTE_PAGO" && p.FechaExpiracion > DateTimeOffset.UtcNow)
                         {
+                            <div class="mt-1"><CuentaRegresiva Vence="p.FechaExpiracion" Texto="Vence en" Clase="small" AlVencer="StateHasChanged" /></div>
                             <div><span class="btn btn-sm btn-success mt-1" @onclick:stopPropagation @onclick:preventDefault @onclick="@(() => Nav.NavigateTo($"/pago/{p.Id}"))">Pagar ahora</span></div>
                         }
                     </div>
@@ -54,11 +55,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Sesion.Autenticado)
-        {
-            Nav.NavigateTo("/login?volver=%2Fmis-pedidos");
-            return;
-        }
         try { pedidos = await Api.PedidosAsync(); }
         catch (ApiException e) { error = e.Message; }
     }

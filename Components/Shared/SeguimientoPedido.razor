@@ -1,0 +1,59 @@
+@* Linea de tiempo visual del pedido: pasos del flujo normal y, si corresponde, el estado final de cierre. *@
+<ol class="tt-stepper">
+    @foreach (var p in Pasos())
+    {
+        <li class="tt-step @p.Clase">
+            <span class="tt-step-punto"><i class="bi @p.Icono"></i></span>
+            <span class="tt-step-texto">@Formato.Estado(p.Estado)</span>
+            <small class="tt-step-fecha">@(p.Fecha is null ? "" : Formato.Fecha(p.Fecha))</small>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public string Estado { get; set; } = "";
+    [Parameter, EditorRequired] public string TipoEntrega { get; set; } = "";
+    [Parameter, EditorRequired] public List<EstadoItem> Historial { get; set; } = [];
+
+    private record Paso(string Estado, string Icono, string Clase, DateTimeOffset? Fecha);
+
+    private static readonly Dictionary<string, string> Iconos = new()
+    {
+        ["PENDIENTE_PAGO"] = "bi-receipt",
+        ["PAGADO"] = "bi-credit-card",
+        ["EN_PREPARACION"] = "bi-box-seam",
+        ["ENVIADO"] = "bi-truck",
+        ["LISTO_RECOJO"] = "bi-shop",
+        ["ENTREGADO"] = "bi-house-check",
+        ["EXPIRADO"] = "bi-hourglass-bottom",
+        ["CANCELADO"] = "bi-x-circle",
+        ["ANULADO"] = "bi-slash-circle",
+        ["RECHAZADO"] = "bi-arrow-return-left",
+    };
+
+    private IEnumerable<Paso> Pasos()
+    {
+        string[] flujo = TipoEntrega == "DELIVERY"
+            ? ["PENDIENTE_PAGO", "PAGADO", "EN_PREPARACION", "ENVIADO", "ENTREGADO"]
+            : ["PENDIENTE_PAGO", "PAGADO", "EN_PREPARACION", "LISTO_RECOJO", "ENTREGADO"];
+        var fechas = Historial.GroupBy(h => h.Estado).ToDictionary(g => g.Key, g => g.Max(h => h.Fecha));
+        var cerrado = !flujo.Contains(Estado);   // EXPIRADO, CANCELADO, ANULADO, RECHAZADO
+
+        if (!cerrado)
+        {
+            var actual = Array.IndexOf(flujo, Estado);
+            for (var i = 0; i < flujo.Length; i++)
+            {
+                var clase = i < actual ? "hecho" : i == actual ? (Estado == "ENTREGADO" ? "hecho" : "actual") : "";
+                yield return new(flujo[i], Iconos[flujo[i]], clase, fechas.GetValueOrDefault(flujo[i]));
+            }
+            yield break;
+        }
+
+        foreach (var e in flujo.Where(fechas.ContainsKey))
+        {
+            yield return new(e, Iconos[e], "hecho", fechas[e]);
+        }
+        yield return new(Estado, Iconos.GetValueOrDefault(Estado, "bi-circle"), "cerrado", fechas.GetValueOrDefault(Estado));
+    }
+}

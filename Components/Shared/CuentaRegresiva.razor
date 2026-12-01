@@ -1,0 +1,49 @@
+@implements IDisposable
+
+<span class="tt-cuenta-regresiva @(restante.TotalMinutes < 5 ? "urgente" : "") @Clase">
+    <i class="bi bi-clock"></i> @Texto <strong>@restante.ToString("mm\\:ss")</strong>
+</span>
+
+@code {
+    /// <summary>Momento en que vence el plazo (fechaExpiracion del pedido).</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Vence { get; set; }
+    [Parameter] public string Texto { get; set; } = "Tiempo para pagar:";
+    [Parameter] public string? Clase { get; set; }
+    /// <summary>Se invoca una vez cuando el contador llega a cero.</summary>
+    [Parameter] public EventCallback AlVencer { get; set; }
+
+    private TimeSpan restante;
+    private PeriodicTimer? reloj;
+    private bool avisado;
+
+    protected override void OnParametersSet() => Calcular();
+
+    protected override void OnInitialized() => _ = Correr();
+
+    private async Task Correr()
+    {
+        reloj = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await reloj.WaitForNextTickAsync())
+            {
+                Calcular();
+                await InvokeAsync(StateHasChanged);
+                if (restante == TimeSpan.Zero && !avisado)
+                {
+                    avisado = true;
+                    await InvokeAsync(() => AlVencer.InvokeAsync());
+                }
+            }
+        }
+        catch (ObjectDisposedException) { }
+    }
+
+    private void Calcular()
+    {
+        restante = Vence - DateTimeOffset.UtcNow;
+        if (restante < TimeSpan.Zero) restante = TimeSpan.Zero;
+    }
+
+    public void Dispose() => reloj?.Dispose();
+}

@@ -1,6 +1,7 @@
 @page "/login"
-@inject ApiClient Api
-@inject Sesion Sesion
+@attribute [AllowAnonymous]
+@inject AuthService AuthService
+@inject JwtAuthenticationStateProvider AuthStateProvider
 @inject NavigationManager Nav
 
 <PageTitle>Ingresar - TiendaTech</PageTitle>
@@ -11,11 +12,15 @@
             <div class="card shadow-sm">
                 <div class="card-body p-4">
                     <h1 class="h4 mb-3 text-center">Ingresa a tu cuenta</h1>
+                    @if (SessionExpired)
+                    {
+                        <Alerta Tipo="warning" Mensaje="Tu sesión expiró por inactividad (30 minutos). Ingresa nuevamente para continuar." />
+                    }
                     <Alerta Mensaje="@error" />
                     <EditForm Model="modelo" OnValidSubmit="Ingresar">
                         <DataAnnotationsValidator />
                         <div class="mb-3">
-                            <label class="form-label">Correo</label>
+                            <label class="form-label">Correo o usuario</label>
                             <InputText class="form-control" @bind-Value="modelo.Username" autocomplete="username" />
                             <ValidationMessage For="() => modelo.Username" />
                         </div>
@@ -35,7 +40,7 @@
                 </div>
             </div>
             <p class="text-muted small mt-3 text-center">
-                Clientes de prueba del seed: <code>&lt;login&gt;@@example.com</code> con contraseña <code>user</code> (por ejemplo <code>jorge.gonzales@example.com</code>).
+                Clientes de prueba del seed: <code>&lt;login&gt;@@example.com</code> con contraseña <code>user</code> (por ejemplo <code>jorge.gonzales@example.com</code>). La tienda es para clientes; los usuarios de personal pueden ingresar, pero no tienen carrito ni pedidos.
             </p>
         </div>
     </div>
@@ -43,6 +48,7 @@
 
 @code {
     [SupplyParameterFromQuery] public string? Volver { get; set; }
+    [SupplyParameterFromQuery(Name = "expired")] public bool SessionExpired { get; set; }
 
     private readonly LoginForm modelo = new();
     private string? error;
@@ -50,7 +56,7 @@
 
     protected override void OnInitialized()
     {
-        if (Sesion.Autenticado) Nav.NavigateTo(Destino);
+        if (AuthStateProvider.Autenticado) Nav.NavigateTo(Destino);
     }
 
     private string Destino => !string.IsNullOrEmpty(Volver) && Volver.StartsWith('/') ? Volver : "/";
@@ -61,7 +67,7 @@
         error = null;
         try
         {
-            await Api.IniciarSesionAsync(modelo);
+            await AuthService.LoginAsync(modelo);
             Nav.NavigateTo(Destino);
         }
         catch (ApiException e) { error = e.Message; }

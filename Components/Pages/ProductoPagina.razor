@@ -1,7 +1,8 @@
 @page "/producto/{Slug}"
 @inject ApiClient Api
-@inject Sesion Sesion
+@inject JwtAuthenticationStateProvider AuthStateProvider
 @inject NavigationManager Nav
+@inject Notificaciones Notif
 
 <PageTitle>@(producto?.Nombre ?? "Producto") - TiendaTech</PageTitle>
 
@@ -10,7 +11,7 @@
 
     @if (producto is null && error is null)
     {
-        <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+        <Esqueleto Tipo="producto" />
     }
     else if (producto is not null)
     {
@@ -81,8 +82,6 @@
                     </div>
                 </div>
 
-                <Alerta Mensaje="@mensaje" Tipo="success" AlCerrar="() => mensaje = null" />
-
                 <div class="d-flex gap-2 align-items-center">
                     <div class="input-group tt-cantidad">
                         <button class="btn btn-outline-secondary" @onclick="() => cantidad = Math.Max(1, cantidad - 1)">−</button>
@@ -94,10 +93,6 @@
                         <i class="bi bi-cart-plus"></i> Agregar al carrito
                     </button>
                 </div>
-                @if (mensaje is not null)
-                {
-                    <a class="btn btn-outline-primary w-100 mt-2" href="/carrito">Ir al carrito <i class="bi bi-arrow-right"></i></a>
-                }
             </div>
         </div>
 
@@ -163,7 +158,7 @@
 
     private ProductoDetalle? producto;
     private string? imagenActual;
-    private string? error, mensaje;
+    private string? error;
     private int cantidad = 1;
     private bool agregando;
 
@@ -172,7 +167,7 @@
     protected override async Task OnParametersSetAsync()
     {
         producto = null;
-        error = mensaje = null;
+        error = null;
         cantidad = 1;
         try
         {
@@ -184,17 +179,17 @@
 
     private async Task Agregar()
     {
-        if (!Sesion.Autenticado)
+        if (!AuthStateProvider.Autenticado)
         {
             Nav.NavigateTo("/login?volver=" + Uri.EscapeDataString("/producto/" + Slug));
             return;
         }
         agregando = true;
-        error = mensaje = null;
+        error = null;
         try
         {
             await Api.AgregarAlCarritoAsync(producto!.Id, cantidad);
-            mensaje = $"Agregaste {cantidad} × {producto.Nombre} a tu carrito.";
+            Notif.Exito($"Agregaste {cantidad} × {producto.Nombre} a tu carrito.", "/carrito", "Ir al carrito");
         }
         catch (ApiException e) { error = e.Message; }
         finally { agregando = false; }

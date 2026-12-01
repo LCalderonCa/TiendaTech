@@ -1,22 +1,31 @@
 @page "/pago/{Id:long}"
-@implements IDisposable
+@attribute [RequiereSesion]
 @inject ApiClient Api
-@inject Sesion Sesion
 @inject NavigationManager Nav
 
 <PageTitle>Pagar pedido - TiendaTech</PageTitle>
 
 <div class="container py-4" style="max-width: 900px">
+    @if (pasoPasarela is not null)
+    {
+        <div class="tt-pasarela" role="status" aria-live="polite">
+            <div class="card shadow p-4 text-center">
+                <div class="spinner-border text-success mx-auto mb-3" style="width: 3rem; height: 3rem"></div>
+                <div class="fw-semibold">@pasoPasarela</div>
+                <small class="text-muted mt-2">Pasarela simulada · no cierres ni recargues esta ventana</small>
+            </div>
+        </div>
+    }
     <Alerta Mensaje="@error" AlCerrar="() => error = null" />
 
     @if (pedido is null)
     {
         if (error is null)
         {
-            <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+            <Esqueleto Tipo="lista" Cantidad="3" />
         }
     }
-    else if (pedido.Estado != "PENDIENTE_PAGO" || restante <= TimeSpan.Zero)
+    else if (pedido.Estado != "PENDIENTE_PAGO" || Vencido)
     {
         <div class="card text-center p-4">
             @if (pedido.Estado == "PENDIENTE_PAGO")
@@ -40,9 +49,7 @@
     {
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
             <h1 class="h3 m-0">Pagar pedido @pedido.NroPedido</h1>
-            <div class="tt-cuenta-regresiva @(restante.TotalMinutes < 5 ? "urgente" : "")">
-                <i class="bi bi-clock"></i> Tiempo para pagar: <strong>@(restante.ToString("mm\\:ss"))</strong>
-            </div>
+            <CuentaRegresiva Vence="pedido.FechaExpiracion" AlVencer="StateHasChanged" />
         </div>
 
         <div class="row g-4">
@@ -128,16 +135,19 @@
     private long rucId;
     private string? error;
     private bool pagando;
-    private TimeSpan restante;
-    private System.Threading.Timer? reloj;
+    private string? pasoPasarela;
+
+    /// <summary>Etapas de la pasarela simulada (texto y duracion en ms).</summary>
+    private static readonly (string Texto, int Ms)[] PasosPasarela =
+    [
+        ("Conectando con la pasarela de pago...", 1000),
+        ("Validando los datos del pago...", 1200),
+        ("Esperando la autorización del banco...", 1500),
+    ];
+    private bool Vencido => pedido is not null && pedido.FechaExpiracion <= DateTimeOffset.UtcNow;
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Sesion.Autenticado)
-        {
-            Nav.NavigateTo("/login?volver=" + Uri.EscapeDataString($"/pago/{Id}"));
-            return;
-        }
         try
         {
             pedido = await Api.PedidoAsync(Id);
@@ -146,17 +156,8 @@
                 facturacion = await Api.FacturacionAsync();
                 rucId = Ruc ?? facturacion.FirstOrDefault(f => f.Predeterminado)?.Id ?? facturacion.FirstOrDefault()?.Id ?? 0;
             }
-            Tic();
-            reloj = new System.Threading.Timer(_ => InvokeAsync(() => { Tic(); StateHasChanged(); }), null, 1000, 1000);
         }
         catch (ApiException e) { error = e.Message; }
-    }
-
-    private void Tic()
-    {
-        if (pedido is null) return;
-        restante = pedido.FechaExpiracion - DateTimeOffset.UtcNow;
-        if (restante < TimeSpan.Zero) restante = TimeSpan.Zero;
     }
 
     private async Task Pagar()
@@ -166,16 +167,24 @@
         error = null;
         try
         {
+            // Simula la comunicacion con la pasarela antes de registrar el pago en el backend
+            foreach (var (texto, ms) in PasosPasarela)
+            {
+                pasoPasarela = texto;
+                StateHasChanged();
+                await Task.Delay(ms);
+            }
             var pagado = await Api.PagarAsync(Id, new PagoRequest(m.Valor, m.Sub, pedido!.TipoComprobante == "FACTURA" ? rucId : null));
+            pasoPasarela = "Pago aprobado. Emitiendo comprobante...";
+            StateHasChanged();
+            await Task.Delay(800);
             Nav.NavigateTo($"/mis-pedidos/{pagado.Id}?pagado=true");
         }
         catch (ApiException e)
         {
             error = e.Message;
-            try { pedido = await Api.PedidoAsync(Id); Tic(); } catch (ApiException) { }
+            try { pedido = await Api.PedidoAsync(Id); } catch (ApiException) { }
         }
-        finally { pagando = false; }
+        finally { pagando = false; pasoPasarela = null; }
     }
-
-    public void Dispose() => reloj?.Dispose();
 }

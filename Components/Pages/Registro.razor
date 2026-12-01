@@ -1,5 +1,7 @@
 @page "/registro"
+@attribute [AllowAnonymous]
 @inject ApiClient Api
+@inject AuthService AuthService
 @inject NavigationManager Nav
 
 <PageTitle>Crear cuenta - TiendaTech</PageTitle>
@@ -9,23 +11,24 @@
         <div class="col-lg-7">
             <div class="card shadow-sm">
                 <div class="card-body p-4">
-                    <h1 class="h4 mb-3">Crea tu cuenta</h1>
+                    <h1 class="h4 mb-1">Crea tu cuenta</h1>
+                    <p class="small text-muted mb-3">Los campos marcados con <span class="text-danger">*</span> son obligatorios.</p>
                     <Alerta Mensaje="@error" />
                     <EditForm Model="modelo" OnValidSubmit="Registrar">
                         <DataAnnotationsValidator />
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label">Nombres</label>
+                                <label class="form-label">Nombres <span class="text-danger">*</span></label>
                                 <InputText class="form-control" @bind-Value="modelo.Nombres" />
                                 <ValidationMessage For="() => modelo.Nombres" />
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Apellidos</label>
+                                <label class="form-label">Apellidos <span class="text-danger">*</span></label>
                                 <InputText class="form-control" @bind-Value="modelo.Apellidos" />
                                 <ValidationMessage For="() => modelo.Apellidos" />
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">Documento</label>
+                                <label class="form-label">Documento <span class="text-danger">*</span></label>
                                 <InputSelect class="form-select" @bind-Value="modelo.TipoDocumento">
                                     <option value="DNI">DNI</option>
                                     <option value="CE">Carné de extranjería</option>
@@ -33,38 +36,38 @@
                                 </InputSelect>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">Número</label>
+                                <label class="form-label">Número <span class="text-danger">*</span></label>
                                 <InputText class="form-control" @bind-Value="modelo.NumeroDocumento" />
                                 <ValidationMessage For="() => modelo.NumeroDocumento" />
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">Celular</label>
+                                <label class="form-label">Celular <span class="text-danger">*</span></label>
                                 <InputText class="form-control" @bind-Value="modelo.Celular" maxlength="9" />
                                 <ValidationMessage For="() => modelo.Celular" />
                             </div>
                             <div class="col-12">
-                                <label class="form-label">Correo (será tu usuario)</label>
+                                <label class="form-label">Correo (será tu usuario) <span class="text-danger">*</span></label>
                                 <InputText class="form-control" @bind-Value="modelo.Email" autocomplete="email" />
                                 <ValidationMessage For="() => modelo.Email" />
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Contraseña</label>
+                                <label class="form-label">Contraseña <span class="text-danger">*</span></label>
                                 <InputText type="password" class="form-control" @bind-Value="modelo.Password" autocomplete="new-password" />
                                 <ValidationMessage For="() => modelo.Password" />
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Repite la contraseña</label>
+                                <label class="form-label">Repite la contraseña <span class="text-danger">*</span></label>
                                 <InputText type="password" class="form-control" @bind-Value="modelo.Confirmacion" autocomplete="new-password" />
                                 <ValidationMessage For="() => modelo.Confirmacion" />
                             </div>
                             <div class="col-12">
                                 <div class="form-check">
                                     <InputCheckbox class="form-check-input" id="publicidad" @bind-Value="modelo.AceptaPublicidad" />
-                                    <label class="form-check-label" for="publicidad">Quiero recibir ofertas y novedades</label>
+                                    <label class="form-check-label" for="publicidad">Quiero recibir ofertas y novedades (opcional)</label>
                                 </div>
                                 <div class="form-check">
                                     <InputCheckbox class="form-check-input" id="terminos" @bind-Value="modelo.AceptaTerminos" />
-                                    <label class="form-check-label" for="terminos">Acepto los términos y la política de privacidad</label>
+                                    <label class="form-check-label" for="terminos">Acepto los términos y la política de privacidad <span class="text-danger">*</span></label>
                                 </div>
                                 <ValidationMessage For="() => modelo.AceptaTerminos" />
                             </div>
@@ -94,7 +97,7 @@
         try
         {
             await Api.RegistrarAsync(modelo);
-            await Api.IniciarSesionAsync(new LoginForm { Username = modelo.Email.Trim(), Password = modelo.Password });
+            await AuthService.LoginAsync(new LoginForm { Username = modelo.Email.Trim(), Password = modelo.Password });
             Nav.NavigateTo(!string.IsNullOrEmpty(Volver) && Volver.StartsWith('/') ? Volver : "/");
         }
         catch (ApiException e) { error = e.Message; }

@@ -1,0 +1,56 @@
+@implements IDisposable
+@inject JwtAuthenticationStateProvider AuthStateProvider
+
+@* Reloj de sesion en la cabecera; al llegar a cero cierra la sesion (tecnica del ejemplo del curso). *@
+@if (AuthStateProvider.RemainingSessionTime is TimeSpan restante)
+{
+    <span class="session-clock @(restante.TotalMinutes < 5 ? "session-clock-urgente" : "")" role="status" aria-live="off"
+          title="Tiempo restante de tu sesión (se renueva con cada acción)">
+        <i class="bi bi-clock"></i> @FormatTime(restante)
+    </span>
+}
+
+@code {
+    private readonly CancellationTokenSource _cancellationTokenSource = new();
+
+    protected override Task OnInitializedAsync()
+    {
+        _ = MonitorSessionAsync();
+        return Task.CompletedTask;
+    }
+
+    private async Task MonitorSessionAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_cancellationTokenSource.Token))
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (AuthStateProvider.IsSessionExpired)
+                    {
+                        await AuthStateProvider.ExpireSessionAsync();
+                    }
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // El componente se elimino; se detiene el monitor.
+        }
+    }
+
+    private static string FormatTime(TimeSpan restante)
+    {
+        var total = Math.Max(0, (int)Math.Ceiling(restante.TotalSeconds));
+        return $"{total / 60:00}:{total % 60:00}";
+    }
+
+    public void Dispose()
+    {
+        _cancellationTokenSource.Cancel();
+        _cancellationTokenSource.Dispose();
+    }
+}

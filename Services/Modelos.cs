@@ -45,6 +45,8 @@ public record FacturacionItem(long Id, string Ruc, string RazonSocial, string Di
 
 public record Cuenta(string Login, string? FirstName, string? LastName, string? Email, List<string>? Authorities);
 
+public record LoginResponse([property: System.Text.Json.Serialization.JsonPropertyName("id_token")] string IdToken);
+
 /* ------------------------------ carrito ------------------------------ */
 
 public record CarritoLinea(
@@ -93,7 +95,8 @@ public record PedidoDetalle(
 
 public class LoginForm
 {
-    [Required(ErrorMessage = "Ingresa tu correo"), EmailAddress(ErrorMessage = "Correo no válido")]
+    // JHipster acepta el login o el correo del usuario
+    [Required(ErrorMessage = "Ingresa tu correo o usuario")]
     public string Username { get; set; } = "";
 
     [Required(ErrorMessage = "Ingresa tu contraseña")]

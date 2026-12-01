@@ -73,7 +73,7 @@
         <section class="col-lg-9">
             @if (cargando)
             {
-                <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+                <Esqueleto Cantidad="9" />
             }
             else if (pagina is not null && pagina.Items.Count == 0)
             {

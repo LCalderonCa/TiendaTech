@@ -1,6 +1,6 @@
 @page "/checkout"
+@attribute [RequiereSesion]
 @inject ApiClient Api
-@inject Sesion Sesion
 @inject NavigationManager Nav
 
 <PageTitle>Finalizar compra - TiendaTech</PageTitle>
@@ -11,7 +11,7 @@
 
     @if (cargando)
     {
-        <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+        <Esqueleto Tipo="lista" Cantidad="3" />
     }
     else
     {
@@ -188,11 +188,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Sesion.Autenticado)
-        {
-            Nav.NavigateTo("/login?volver=%2Fcheckout");
-            return;
-        }
         try
         {
             perfil = await Api.PerfilAsync();

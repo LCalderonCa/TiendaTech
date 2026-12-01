@@ -1,0 +1,145 @@
+@page "/mis-pedidos/{Id:long}/comprobante/{Indice:int}"
+@attribute [RequiereSesion]
+@inject ApiClient Api
+
+<PageTitle>@Titulo - TiendaTech</PageTitle>
+
+<div class="container py-4" style="max-width: 860px">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <a href="@($"/mis-pedidos/{Id}")" class="small"><i class="bi bi-arrow-left"></i> Volver al pedido</a>
+        @if (comprobante is not null)
+        {
+            <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir / Guardar PDF</button>
+        }
+    </div>
+    <Alerta Mensaje="@error" />
+
+    @if (pedido is null && error is null)
+    {
+        <Esqueleto Tipo="lista" Cantidad="4" />
+    }
+    else if (pedido is not null && comprobante is not null)
+    {
+        var c = comprobante;
+        var (doc, nombre) = Receptor(c.Receptor);
+        var opGravada = Math.Round(c.Total / 1.18m, 2);
+        var igv = c.Total - opGravada;
+
+        <div class="card tt-comprobante">
+            <div class="card-body p-4">
+                <div class="row align-items-start g-3">
+                    <div class="col-7">
+                        <div class="h4 fw-bold mb-1"><i class="bi bi-cpu text-warning"></i> TiendaTech</div>
+                        <div class="small text-muted">
+                            Proyecto académico · Desarrollo de Servicios Web<br />
+                            Av. Industrial 1250, Lurín - Lima
+                        </div>
+                    </div>
+                    <div class="col-5">
+                        <div class="tt-comprobante-caja text-center">
+                            <div class="small">RUC 20000000000 (demo)</div>
+                            <div class="fw-bold">@Titulo</div>
+                            <div class="fs-5">@c.Serie-@c.Numero.ToString("D8")</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row small mt-4 g-2">
+                    <div class="col-sm-7">
+                        <div><span class="text-muted">@(doc.StartsWith("RUC") ? "Razón social" : "Cliente"):</span> <strong>@nombre</strong></div>
+                        <div><span class="text-muted">Documento:</span> @doc</div>
+                        @if (pedido.TipoEntrega == "DELIVERY" && pedido.Envio is not null)
+                        {
+                            <div><span class="text-muted">Dirección de entrega:</span> @pedido.Envio.Direccion</div>
+                        }
+                    </div>
+                    <div class="col-sm-5 text-sm-end">
+                        <div><span class="text-muted">Fecha de emisión:</span> @Formato.Fecha(c.Fecha)</div>
+                        <div><span class="text-muted">Pedido:</span> @pedido.NroPedido</div>
+                        <div><span class="text-muted">Moneda:</span> Soles (PEN)</div>
+                        <div><span class="text-muted">Estado SUNAT:</span> <EstadoBadge Estado="@c.EstadoSunat" /></div>
+                    </div>
+                </div>
+
+                <table class="table table-sm mt-4 mb-2">
+                    <thead class="table-light">
+                        <tr><th class="text-center">Cant.</th><th>Descripción</th><th class="text-end">P. unitario</th><th class="text-end">Importe</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in pedido.Lineas)
+                        {
+                            <tr>
+                                <td class="text-center">@l.Cantidad</td>
+                                <td>@l.Nombre<div class="small text-muted">SKU @l.Sku</div></td>
+                                <td class="text-end">@Formato.Soles(l.PrecioUnitario - l.Descuento)</td>
+                                <td class="text-end">@Formato.Soles(l.Subtotal)</td>
+                            </tr>
+                        }
+                        @if (pedido.CostoEnvio > 0)
+                        {
+                            <tr><td class="text-center">1</td><td>Servicio de delivery</td><td class="text-end">@Formato.Soles(pedido.CostoEnvio)</td><td class="text-end">@Formato.Soles(pedido.CostoEnvio)</td></tr>
+                        }
+                        @if (pedido.Descuento > 0)
+                        {
+                            <tr class="text-success"><td></td><td>Descuento cupón @pedido.Cupon</td><td></td><td class="text-end">- @Formato.Soles(pedido.Descuento)</td></tr>
+                        }
+                    </tbody>
+                </table>
+
+                <div class="row justify-content-end">
+                    <div class="col-sm-5 small">
+                        <div class="d-flex justify-content-between"><span>Op. gravada</span><span>@Formato.Soles(opGravada)</span></div>
+                        <div class="d-flex justify-content-between"><span>IGV (18%)</span><span>@Formato.Soles(igv)</span></div>
+                        <div class="d-flex justify-content-between fw-bold fs-6 border-top mt-1 pt-1"><span>Importe total</span><span>@Formato.Soles(c.Total)</span></div>
+                    </div>
+                </div>
+
+                @if (pedido.Pagos.FirstOrDefault(g => g.Estado == "APROBADO") is { } pago)
+                {
+                    <div class="small mt-3"><span class="text-muted">Forma de pago:</span> @Formato.Metodo(pago.Metodo, pago.SubMetodo) · Op. @pago.NroTransaccion</div>
+                }
+                <div class="small text-muted text-center border-top mt-4 pt-2">
+                    Representación impresa simulada de @Titulo.ToLower() · Documento sin validez tributaria (proyecto académico)
+                </div>
+            </div>
+        </div>
+    }
+    else if (pedido is not null)
+    {
+        <Alerta Mensaje="El comprobante solicitado no existe." Tipo="info" />
+    }
+</div>
+
+@code {
+    [Parameter] public long Id { get; set; }
+    [Parameter] public int Indice { get; set; }
+
+    private PedidoDetalle? pedido;
+    private ComprobanteItem? comprobante;
+    private string? error;
+
+    private string Titulo => comprobante?.Tipo switch
+    {
+        "FACTURA" => "Factura electrónica",
+        "NOTA_CREDITO" => "Nota de crédito electrónica",
+        "BOLETA" => "Boleta de venta electrónica",
+        _ => "Comprobante"
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            pedido = await Api.PedidoAsync(Id);
+            comprobante = pedido.Comprobantes.ElementAtOrDefault(Indice);
+        }
+        catch (ApiException e) { error = e.Message; }
+    }
+
+    /// <summary>El backend envia el receptor como "DNI 12345678 - Nombre".</summary>
+    private static (string Documento, string Nombre) Receptor(string receptor)
+    {
+        var partes = receptor.Split(" - ", 2);
+        return partes.Length == 2 ? (partes[0], partes[1]) : ("-", receptor);
+    }
+}
