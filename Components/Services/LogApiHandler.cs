@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace TiendaTech.Services;
+namespace TiendaTech.Components.Services;
 
 /// <summary>Registra en consola cada llamada a la API (solo en Development).</summary>
 public class LogApiHandler(ILogger<LogApiHandler> log) : DelegatingHandler

@@ -3,13 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using TiendaTech.Components.Security;
+using TiendaTech.Components.Models;
 
-namespace TiendaTech.Services;
-
-public class ApiException(string mensaje, int status) : Exception(mensaje)
-{
-    public int Status { get; } = status;
-}
+namespace TiendaTech.Components.Services;
 
 /// <summary>Cliente de la API del backend (JHipster). Una funcion por endpoint.</summary>
 public class ApiClient(HttpClient http, JwtAuthenticationStateProvider autenticacion)

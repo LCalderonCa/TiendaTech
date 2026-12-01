@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace TiendaTech.Services;
+namespace TiendaTech.Components.Services;
 
 /// <summary>Formatos de moneda, fecha y textos de estados.</summary>
 public static class Formato

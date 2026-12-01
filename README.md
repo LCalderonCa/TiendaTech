@@ -98,7 +98,9 @@ Navegador ──WebSocket (_blazor)──► Servidor Blazor :5080 ──HTTP + 
 - Capas del front:
   - **Pages:** pantallas con ruta (`@page`).
   - **Shared:** componentes reutilizables.
-  - **Services:** acceso a la API, sesión, DTOs y formatos.
+  - **Security:** sesión JWT (`AuthenticationStateProvider`), protección de rutas y reloj de sesión.
+  - **Services:** acceso a la API, autenticación, notificaciones y formatos.
+  - **Models:** DTOs y formularios, una clase por archivo.
 
 ---
 
@@ -109,19 +111,19 @@ TiendaTech/
 ├─ Program.cs                     Arranque y registro de servicios
 ├─ appsettings.json               URL del backend
 ├─ Properties/launchSettings.json Puerto 5080
-├─ Services/
-│  ├─ ApiClient.cs                Una función por endpoint de la API
-│  ├─ Sesion.cs                   Token JWT, usuario y contador del carrito
-│  ├─ Modelos.cs                  DTOs (records) y formularios con validaciones
-│  ├─ Formato.cs                  Soles, fechas en hora de Lima, textos y colores de estados
-│  └─ LogApiHandler.cs            Traza de llamadas a la API en consola (Development)
+├─ Settings.cs                    Duración de la sesión (30 min)
 ├─ Components/
 │  ├─ App.razor                   Documento HTML, estilos y modo de renderizado
-│  ├─ Routes.razor                Enrutador y página 404
+│  ├─ Routes.razor                Enrutador (RouteGuard) y página 404
 │  ├─ _Imports.razor              using comunes
-│  ├─ Layout/MainLayout.razor     Barra superior: categorías, búsqueda, cuenta, carrito
+│  ├─ Layout/                     MainLayout y NavMenu (categorías, búsqueda, cuenta, carrito)
 │  ├─ Pages/                      Pantallas (ver tabla)
-│  └─ Shared/                     Componentes reutilizables
+│  ├─ Shared/                     Componentes reutilizables
+│  ├─ Security/                   JwtAuthenticationStateProvider, RouteGuard, RedirectToLogin,
+│  │                              SessionTimeoutMonitor, [RequiereSesion]
+│  ├─ Services/                   ApiClient, ApiException, AuthService, Notificaciones,
+│  │                              Formato, LogApiHandler
+│  └─ Models/                     DTOs (records) y formularios con validaciones, un archivo por clase
 └─ wwwroot/
    ├─ app.css                     Estilos propios
    ├─ favicon.svg
@@ -165,16 +167,32 @@ Las páginas de cliente redirigen a `/login?volver=...` si no hay sesión y vuel
 | `ImagenProducto` | Imagen con marcador cuando no existe o falla la carga |
 | `FormDireccion` | Alta de dirección con selector de distrito (ubigeo) |
 | `FormFacturacion` | Alta de RUC para factura |
+| `CuentaRegresiva` | Tiempo restante para pagar un pedido |
+| `SeguimientoPedido` | Línea de tiempo con los estados del pedido |
+| `Toasts` | Notificaciones emergentes |
+| `Esqueleto` | Marcadores de carga mientras llegan los datos |
 
-### Servicios (`Services`)
+### Servicios (`Components/Services`)
 
 | Servicio | Responsabilidad |
 |---|---|
 | `ApiClient` | Cliente HTTP tipado. Agrega el token, convierte las respuestas a DTOs y traduce los errores (`mensaje`, `fieldErrors`, 401) a `ApiException` con un texto claro |
-| `Sesion` | Estado de la sesión por usuario: token, nombre y cantidad del carrito; notifica cambios al layout |
-| `Modelos` | Records de respuesta y clases de formulario con `DataAnnotations` |
+| `AuthService` | Login (`/api/authenticate` + `/api/account`) y cierre de sesión |
+| `Notificaciones` | Cola de notificaciones emergentes (toasts) |
 | `Formato` | Moneda (S/), fechas en hora de Lima, nombres y colores de estados |
 | `LogApiHandler` | En Development registra en la consola cada llamada a la API |
+
+### Seguridad (`Components/Security`)
+
+| Clase | Responsabilidad |
+|---|---|
+| `JwtAuthenticationStateProvider` | Estado de la sesión: token, usuario, roles del JWT y vencimiento; se guarda cifrado en el navegador |
+| `RouteGuard` | Exige sesión en las páginas marcadas con `[RequiereSesion]` |
+| `SessionTimeoutMonitor` | Reloj de sesión en el menú; al llegar a cero cierra la sesión |
+
+### Modelos (`Components/Models`)
+
+Un archivo por clase: records de respuesta de la API (`ProductoCard`, `PedidoDetalle`, `CarritoDto`...) y clases de formulario con `DataAnnotations` (`LoginForm`, `RegistroForm`, `CheckoutForm`...).
 
 ---
 
@@ -212,7 +230,7 @@ Como las llamadas salen del servidor Blazor, **no aparecen en F12 → Network** 
 En `Development`, `LogApiHandler` las muestra en la consola de `dotnet run`:
 
 ```
-info: TiendaTech.Services.LogApiHandler[0]
+info: TiendaTech.Components.Services.LogApiHandler[0]
       API POST http://localhost:9999/api/tienda/carrito/items -> 200 (38 ms)
         request : {"productoId":104012,"cantidad":1}
         response: {"items":[...],"cantidadSeleccionada":1,"subtotalSeleccionado":849.00}

@@ -1,6 +1,6 @@
-namespace TiendaTech.Services;
+using TiendaTech.Components.Models;
 
-public sealed record Notificacion(Guid Id, string Mensaje, string Tipo, string? Enlace, string? TextoEnlace);
+namespace TiendaTech.Components.Services;
 
 /// <summary>Notificaciones emergentes (toasts) del circuito del usuario. Se cierran solas a los pocos segundos.</summary>
 public sealed class Notificaciones

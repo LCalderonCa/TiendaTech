@@ -1,8 +1,9 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using TiendaTech.Components.Security;
+using TiendaTech.Components.Models;
 
-namespace TiendaTech.Services;
+namespace TiendaTech.Components.Services;
 
 /// <summary>
 /// Inicio y cierre de sesion contra JHipster (/api/authenticate y /api/account).

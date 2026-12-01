@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using TiendaTech.Components;
 using TiendaTech.Components.Security;
-using TiendaTech.Services;
+using TiendaTech.Components.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
