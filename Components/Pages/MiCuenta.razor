@@ -1,5 +1,5 @@
 @page "/mi-cuenta"
-@attribute [RequiereSesion]
+@attribute [RequiereSesion(Roles = Roles.Cliente)]
 @inject Notificaciones Notif
 @inject ApiClient Api
 @inject NavigationManager Nav
@@ -21,7 +21,10 @@
                         <div><i class="bi bi-envelope"></i> @perfil.Email</div>
                         <div><i class="bi bi-person-vcard"></i> @perfil.TipoDocumento @perfil.NumeroDocumento</div>
                         <div><i class="bi bi-phone"></i> @perfil.Celular</div>
-                        <a class="btn btn-outline-primary btn-sm mt-3" href="/mis-pedidos">Ver mis pedidos</a>
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <a class="btn btn-outline-primary btn-sm" href="/mis-pedidos">Ver mis pedidos</a>
+                            <a class="btn btn-outline-secondary btn-sm" href="/cuenta/clave"><i class="bi bi-key"></i> Cambiar contraseña</a>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -41,10 +44,34 @@
                         @foreach (var d in direcciones)
                         {
                             <div class="border-bottom py-2">
-                                <span class="fw-semibold">@d.Alias</span>
-                                @if (d.Predeterminada) { <span class="badge text-bg-light border ms-1">Principal</span> }
-                                <div class="small">@d.Direccion, @d.Ubigeo</div>
-                                @if (!string.IsNullOrEmpty(d.Referencia)) { <div class="small text-muted">Ref.: @d.Referencia</div> }
+                                @if (editandoDir == d.Id)
+                                {
+                                    <FormDireccion Editar="d" AlGuardar="DireccionGuardada" AlCancelar="() => editandoDir = null" />
+                                }
+                                else
+                                {
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <div>
+                                            <span class="fw-semibold">@d.Alias</span>
+                                            @if (d.Predeterminada) { <span class="badge text-bg-light border ms-1">Principal</span> }
+                                            <div class="small">@d.Direccion, @d.Ubigeo</div>
+                                            @if (!string.IsNullOrEmpty(d.Referencia)) { <div class="small text-muted">Ref.: @d.Referencia</div> }
+                                        </div>
+                                        <div class="text-nowrap">
+                                            @if (borrarDir == d.Id)
+                                            {
+                                                <span class="small me-1">¿Eliminar?</span>
+                                                <button class="btn btn-sm btn-danger" @onclick="() => EliminarDireccion(d.Id)">Sí</button>
+                                                <button class="btn btn-sm btn-outline-secondary" @onclick="() => borrarDir = null">No</button>
+                                            }
+                                            else
+                                            {
+                                                <button class="btn btn-sm btn-link" @onclick="() => { editandoDir = d.Id; nuevaDireccion = false; }">Editar</button>
+                                                <button class="btn btn-sm btn-link text-danger" @onclick="() => borrarDir = d.Id">Eliminar</button>
+                                            }
+                                        </div>
+                                    </div>
+                                }
                             </div>
                         }
                     </div>
@@ -64,9 +91,33 @@
                         @foreach (var f in facturacion)
                         {
                             <div class="border-bottom py-2">
-                                <span class="fw-semibold">RUC @f.Ruc</span>
-                                @if (f.Predeterminado) { <span class="badge text-bg-light border ms-1">Principal</span> }
-                                <div class="small">@f.RazonSocial — @f.DireccionFiscal</div>
+                                @if (editandoRuc == f.Id)
+                                {
+                                    <FormFacturacion Editar="f" AlGuardar="RucGuardado" AlCancelar="() => editandoRuc = null" />
+                                }
+                                else
+                                {
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <div>
+                                            <span class="fw-semibold">RUC @f.Ruc</span>
+                                            @if (f.Predeterminado) { <span class="badge text-bg-light border ms-1">Principal</span> }
+                                            <div class="small">@f.RazonSocial — @f.DireccionFiscal</div>
+                                        </div>
+                                        <div class="text-nowrap">
+                                            @if (borrarRuc == f.Id)
+                                            {
+                                                <span class="small me-1">¿Eliminar?</span>
+                                                <button class="btn btn-sm btn-danger" @onclick="() => EliminarRuc(f.Id)">Sí</button>
+                                                <button class="btn btn-sm btn-outline-secondary" @onclick="() => borrarRuc = null">No</button>
+                                            }
+                                            else
+                                            {
+                                                <button class="btn btn-sm btn-link" @onclick="() => { editandoRuc = f.Id; nuevoRuc = false; }">Editar</button>
+                                                <button class="btn btn-sm btn-link text-danger" @onclick="() => borrarRuc = f.Id">Eliminar</button>
+                                            }
+                                        </div>
+                                    </div>
+                                }
                             </div>
                         }
                     </div>
@@ -82,6 +133,7 @@
     private List<FacturacionItem> facturacion = [];
     private string? error;
     private bool nuevaDireccion, nuevoRuc;
+    private long? editandoDir, borrarDir, editandoRuc, borrarRuc;
 
     protected override async Task OnInitializedAsync()
     {
@@ -97,6 +149,7 @@
     private async Task DireccionGuardada(DireccionItem _)
     {
         nuevaDireccion = false;
+        editandoDir = null;
         direcciones = await Api.DireccionesAsync();
         Notif.Exito("Dirección guardada");
     }
@@ -104,7 +157,34 @@
     private async Task RucGuardado(FacturacionItem _)
     {
         nuevoRuc = false;
+        editandoRuc = null;
         facturacion = await Api.FacturacionAsync();
         Notif.Exito("Datos de facturación guardados");
+    }
+
+    private async Task EliminarDireccion(long id)
+    {
+        error = null;
+        try
+        {
+            await Api.EliminarDireccionAsync(id);
+            direcciones = await Api.DireccionesAsync();
+            Notif.Exito("Dirección eliminada");
+        }
+        catch (ApiException e) { error = e.Message; }
+        borrarDir = null;
+    }
+
+    private async Task EliminarRuc(long id)
+    {
+        error = null;
+        try
+        {
+            await Api.EliminarFacturacionAsync(id);
+            facturacion = await Api.FacturacionAsync();
+            Notif.Exito("RUC eliminado");
+        }
+        catch (ApiException e) { error = e.Message; }
+        borrarRuc = null;
     }
 }

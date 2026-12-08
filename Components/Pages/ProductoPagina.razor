@@ -184,6 +184,11 @@
             Nav.NavigateTo("/login?volver=" + Uri.EscapeDataString("/producto/" + Slug));
             return;
         }
+        if (AuthStateProvider.EsPersonal)
+        {
+            error = "El personal de la tienda no realiza compras. Ingresa con una cuenta de cliente.";
+            return;
+        }
         agregando = true;
         error = null;
         try

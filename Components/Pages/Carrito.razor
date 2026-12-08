@@ -1,5 +1,5 @@
 @page "/carrito"
-@attribute [RequiereSesion]
+@attribute [RequiereSesion(Roles = Roles.Cliente)]
 @inject ApiClient Api
 @inject Notificaciones Notif
 @inject NavigationManager Nav

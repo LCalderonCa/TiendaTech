@@ -1,7 +1,8 @@
 @page "/mis-pedidos/{Id:long}"
-@attribute [RequiereSesion]
+@attribute [RequiereSesion(Roles = Roles.Cliente)]
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject Notificaciones Notif
 
 <PageTitle>Pedido @pedido?.NroPedido - TiendaTech</PageTitle>
 
@@ -34,6 +35,16 @@
                 {
                     <CuentaRegresiva Vence="pedido.FechaExpiracion" AlVencer="StateHasChanged" />
                     <a class="btn btn-success" href="@($"/pago/{pedido.Id}")">Pagar ahora</a>
+                    if (confirmarCancelar)
+                    {
+                        <span class="small">¿Cancelar el pedido?</span>
+                        <button class="btn btn-danger btn-sm" disabled="@ocupado" @onclick="Cancelar">Sí, cancelar</button>
+                        <button class="btn btn-outline-secondary btn-sm" @onclick="() => confirmarCancelar = false">No</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-outline-danger" @onclick="() => confirmarCancelar = true">Cancelar pedido</button>
+                    }
                 }
             </div>
         </div>
@@ -59,6 +70,39 @@
                                     </div>
                                 </div>
                                 <div class="fw-bold">@Formato.Soles(l.Subtotal)</div>
+                                @if (pedido.Estado == "ENTREGADO")
+                                {
+                                    <div class="w-100">
+                                        @if (l.Calificado)
+                                        {
+                                            <span class="small text-success"><i class="bi bi-star-fill"></i> Ya calificaste este producto</span>
+                                        }
+                                        else if (calificando == l.ProductoId)
+                                        {
+                                            <EditForm Model="resena" OnValidSubmit="() => Calificar(l.ProductoId)" class="tt-subform">
+                                                <DataAnnotationsValidator />
+                                                <div class="mb-2">
+                                                    @for (var n = 1; n <= 5; n++)
+                                                    {
+                                                        var valor = n;
+                                                        <button type="button" class="btn btn-link p-0 me-1 fs-4 text-warning" aria-label="@($"{valor} estrellas")" @onclick="() => resena.Calificacion = valor">
+                                                            <i class="bi @(valor <= resena.Calificacion ? "bi-star-fill" : "bi-star")"></i>
+                                                        </button>
+                                                    }
+                                                </div>
+                                                <InputTextArea class="form-control" rows="2" @bind-Value="resena.Comentario" placeholder="Cuéntanos qué te pareció (opcional)" />
+                                                <div class="mt-2 d-flex gap-2">
+                                                    <button class="btn btn-primary btn-sm" type="submit" disabled="@ocupado">Publicar opinión</button>
+                                                    <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="() => calificando = null">Cancelar</button>
+                                                </div>
+                                            </EditForm>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-sm btn-outline-warning" @onclick="() => { calificando = l.ProductoId; resena = new(); }"><i class="bi bi-star"></i> Calificar producto</button>
+                                        }
+                                    </div>
+                                }
                             </li>
                         }
                     </ul>
@@ -169,10 +213,41 @@
 
     private PedidoDetalle? pedido;
     private string? error;
+    private bool confirmarCancelar, ocupado;
+    private long? calificando;
+    private ResenaForm resena = new();
 
     protected override async Task OnParametersSetAsync()
     {
         try { pedido = await Api.PedidoAsync(Id); }
         catch (ApiException e) { error = e.Message; }
+    }
+
+    private async Task Cancelar()
+    {
+        ocupado = true;
+        error = null;
+        try
+        {
+            pedido = await Api.CancelarPedidoAsync(Id);
+            Notif.Exito("Pedido cancelado. Los productos volvieron a tu carrito.", "/carrito", "Ir al carrito");
+        }
+        catch (ApiException e) { error = e.Message; }
+        finally { ocupado = false; confirmarCancelar = false; }
+    }
+
+    private async Task Calificar(long productoId)
+    {
+        ocupado = true;
+        error = null;
+        try
+        {
+            await Api.CalificarAsync(productoId, resena);
+            calificando = null;
+            pedido = await Api.PedidoAsync(Id);
+            Notif.Exito("¡Gracias! Tu opinión ya está publicada.");
+        }
+        catch (ApiException e) { error = e.Message; }
+        finally { ocupado = false; }
     }
 }

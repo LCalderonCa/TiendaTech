@@ -26,7 +26,7 @@
     </div>
     <div class="mt-3 d-flex gap-2">
         <button class="btn btn-primary" type="submit" disabled="@guardando">
-            @if (guardando) { <span class="spinner-border spinner-border-sm"></span> } Guardar RUC
+            @if (guardando) { <span class="spinner-border spinner-border-sm"></span> } @(Editar is null ? "Guardar RUC" : "Guardar cambios")
         </button>
         @if (AlCancelar.HasDelegate)
         {
@@ -36,6 +36,8 @@
 </EditForm>
 
 @code {
+    /// <summary>Dato de facturacion a editar; null para agregar uno nuevo.</summary>
+    [Parameter] public FacturacionItem? Editar { get; set; }
     [Parameter] public EventCallback<FacturacionItem> AlGuardar { get; set; }
     [Parameter] public EventCallback AlCancelar { get; set; }
 
@@ -43,13 +45,24 @@
     private string? error;
     private bool guardando;
 
+    protected override void OnInitialized()
+    {
+        if (Editar is not null)
+        {
+            modelo = new FacturacionForm
+            {
+                Ruc = Editar.Ruc, RazonSocial = Editar.RazonSocial, DireccionFiscal = Editar.DireccionFiscal, Predeterminado = Editar.Predeterminado
+            };
+        }
+    }
+
     private async Task Guardar()
     {
         guardando = true;
         error = null;
         try
         {
-            var f = await Api.AgregarFacturacionAsync(modelo);
+            var f = Editar is null ? await Api.AgregarFacturacionAsync(modelo) : await Api.EditarFacturacionAsync(Editar.Id, modelo);
             modelo = new();
             await AlGuardar.InvokeAsync(f);
         }

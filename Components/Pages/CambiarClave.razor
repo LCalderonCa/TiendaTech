@@ -1,0 +1,63 @@
+@page "/cuenta/clave"
+@attribute [RequiereSesion]
+@inject ApiClient Api
+@inject Notificaciones Notif
+@inject NavigationManager Nav
+@inject JwtAuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Cambiar contraseña - TiendaTech</PageTitle>
+
+<div class="container py-4" style="max-width: 480px">
+    <h1 class="h3 mb-3"><i class="bi bi-key"></i> Cambiar contraseña</h1>
+    <div class="card">
+        <div class="card-body">
+            <Alerta Mensaje="@error" />
+            <EditForm Model="modelo" OnValidSubmit="Guardar">
+                <DataAnnotationsValidator />
+                <div class="mb-3">
+                    <label class="form-label">Contraseña actual *</label>
+                    <InputText type="password" class="form-control" @bind-Value="modelo.Actual" autocomplete="current-password" />
+                    <ValidationMessage For="() => modelo.Actual" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Nueva contraseña *</label>
+                    <InputText type="password" class="form-control" @bind-Value="modelo.Nueva" autocomplete="new-password" />
+                    <ValidationMessage For="() => modelo.Nueva" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Repite la nueva contraseña *</label>
+                    <InputText type="password" class="form-control" @bind-Value="modelo.Confirmacion" autocomplete="new-password" />
+                    <ValidationMessage For="() => modelo.Confirmacion" />
+                </div>
+                <button class="btn btn-primary w-100" type="submit" disabled="@guardando">
+                    @if (guardando) { <span class="spinner-border spinner-border-sm"></span> } Guardar
+                </button>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private CambioClaveForm modelo = new();
+    private string? error;
+    private bool guardando;
+
+    private async Task Guardar()
+    {
+        guardando = true;
+        error = null;
+        try
+        {
+            await Api.CambiarClaveAsync(modelo);
+            modelo = new();
+            Notif.Exito("Contraseña actualizada");
+            Nav.NavigateTo(AuthStateProvider.EsPersonal ? "/gestion" : "/mi-cuenta");
+        }
+        catch (ApiException e)
+        {
+            // JHipster responde 400 "Incorrect password" cuando la contrasena actual no coincide
+            error = e.Status == 400 ? "La contraseña actual no es correcta." : e.Message;
+        }
+        finally { guardando = false; }
+    }
+}

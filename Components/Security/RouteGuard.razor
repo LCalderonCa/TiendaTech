@@ -7,15 +7,22 @@
     Protege las rutas en un solo lugar (tecnica del ejemplo del curso).
     Diferencia: la tienda tiene paginas publicas (catalogo, producto, login, registro),
     asi que solo se exige sesion en las paginas marcadas con @attribute [RequiereSesion].
+    Si el atributo indica Roles, ademas se exige alguno de esos roles (si no, se muestra "Acceso denegado").
 *@
 
 @if (isLoading)
 {
     <div class="container py-5 text-center text-muted"><div class="spinner-border"></div></div>
 }
-else if (!requiereSesion || isAuthenticated)
+else if (!requiereSesion || (isAuthenticated && tieneRol))
 {
     <RouteView RouteData="@RouteData" DefaultLayout="@typeof(Layout.MainLayout)" />
+}
+else if (isAuthenticated)
+{
+    <LayoutView Layout="@typeof(Layout.MainLayout)">
+        <AccesoDenegado />
+    </LayoutView>
 }
 else
 {
@@ -31,22 +38,32 @@ else
     private bool isLoading = true;
     private bool isAuthenticated;
     private bool requiereSesion;
+    private bool tieneRol = true;
+    private string[]? rolesRequeridos;
 
     protected override void OnInitialized() => AuthStateProvider.AuthenticationStateChanged += AlCambiarSesion;
 
     protected override async Task OnParametersSetAsync()
     {
-        requiereSesion = RouteData.PageType.GetCustomAttribute<RequiereSesionAttribute>() is not null;
+        var atributo = RouteData.PageType.GetCustomAttribute<RequiereSesionAttribute>();
+        requiereSesion = atributo is not null;
+        rolesRequeridos = atributo?.Roles?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var state = await AuthStateProvider.GetAuthenticationStateAsync();
-        isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+        Evaluar(state.User);
         isLoading = false;
     }
 
     private async void AlCambiarSesion(Task<AuthenticationState> tarea)
     {
         var state = await tarea;
-        isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+        Evaluar(state.User);
         await InvokeAsync(StateHasChanged);
+    }
+
+    private void Evaluar(System.Security.Claims.ClaimsPrincipal user)
+    {
+        isAuthenticated = user.Identity?.IsAuthenticated == true;
+        tieneRol = rolesRequeridos is null || rolesRequeridos.Length == 0 || rolesRequeridos.Any(user.IsInRole);
     }
 
     public void Dispose() => AuthStateProvider.AuthenticationStateChanged -= AlCambiarSesion;

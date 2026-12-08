@@ -1,0 +1,9 @@
+@inject JwtAuthenticationStateProvider AuthStateProvider
+
+@* Se muestra cuando hay sesion pero el rol no permite ver la pagina (equivale al 403 del backend). *@
+<div class="container py-5 text-center">
+    <i class="bi bi-shield-lock fs-1 text-danger"></i>
+    <h1 class="h4 mt-2">Acceso denegado</h1>
+    <p class="text-muted">Tu rol no tiene permiso para ver esta página.</p>
+    <a class="btn btn-primary" href="@(AuthStateProvider.EsPersonal ? "/gestion" : "/")">Ir al inicio</a>
+</div>

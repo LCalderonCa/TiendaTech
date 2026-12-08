@@ -35,6 +35,21 @@ public class JwtAuthenticationStateProvider(ProtectedLocalStorage storage, Navig
 
     public string? Nombre => _currentUser.FindFirst(ClaimTypes.GivenName)?.Value ?? _currentUser.Identity?.Name;
 
+    /// <summary>Cliente que compra (ROLE_USER).</summary>
+    public bool EsCliente => _currentUser.IsInRole(Roles.Cliente);
+
+    /// <summary>Personal de la tienda (OPERADOR, SUPERVISOR o ADMIN): gestiona pedidos y no compra.</summary>
+    public bool EsPersonal => Roles.Personal.Split(',').Any(_currentUser.IsInRole);
+
+    /// <summary>SUPERVISOR o ADMIN: anula, rechaza y ve reportes.</summary>
+    public bool EsSupervisor => Roles.Supervision.Split(',').Any(_currentUser.IsInRole);
+
+    /// <summary>Momento en que el backend emitio el token actual (claim iat).</summary>
+    public DateTimeOffset? TokenEmitido { get; private set; }
+
+    /// <summary>Evita refrescos simultaneos del token cuando varias llamadas a la API coinciden.</summary>
+    public SemaphoreSlim RefrescoLock { get; } = new(1, 1);
+
     public bool IsSessionExpired =>
         Autenticado && _sessionExpiresAt.HasValue && DateTimeOffset.UtcNow >= _sessionExpiresAt.Value;
 
@@ -71,6 +86,15 @@ public class JwtAuthenticationStateProvider(ProtectedLocalStorage storage, Navig
         await GuardarAsync();
     }
 
+    /// <summary>Reemplaza el token por uno refrescado (mismo usuario y vencimiento de sesion).</summary>
+    public async Task ActualizarTokenAsync(string token)
+    {
+        if (!Autenticado) return;
+        Establecer(token, _currentUser.Identity!.Name!, Nombre ?? "", _sessionExpiresAt ?? DateTimeOffset.UtcNow);
+        await GuardarAsync();
+        NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+    }
+
     /// <summary>Cierre de sesion voluntario.</summary>
     public async Task MarkUserAsLoggedOutAsync()
     {
@@ -102,9 +126,13 @@ public class JwtAuthenticationStateProvider(ProtectedLocalStorage storage, Navig
             new(ClaimTypes.Name, login),
             new(ClaimTypes.GivenName, nombre)
         };
-        claims.AddRange(RolesDelToken(token).Select(r => new Claim(ClaimTypes.Role, r)));
+        var payload = LeerPayload(token);
+        claims.AddRange(RolesDelToken(payload).Select(r => new Claim(ClaimTypes.Role, r)));
         _currentUser = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "JWT"));
         Token = token;
+        TokenEmitido = payload?.TryGetProperty("iat", out var iat) == true && iat.TryGetInt64(out var segundos)
+            ? DateTimeOffset.FromUnixTimeSeconds(segundos)
+            : DateTimeOffset.UtcNow;
         _sessionExpiresAt = expira;
     }
 
@@ -149,29 +177,34 @@ public class JwtAuthenticationStateProvider(ProtectedLocalStorage storage, Navig
     {
         _currentUser = Anonimo;
         Token = null;
+        TokenEmitido = null;
         _sessionExpiresAt = null;
         ItemsCarrito = 0;
         CarritoCambio?.Invoke();
         try { await storage.DeleteAsync(Clave); } catch { /* circuito cerrandose */ }
     }
 
-    /// <summary>Lee los roles del claim "auth" del JWT de JHipster (ej. "ROLE_ADMIN,ROLE_USER").</summary>
-    private static IEnumerable<string> RolesDelToken(string token)
+    /// <summary>Decodifica el payload del JWT (la firma la valida el backend).</summary>
+    private static JsonElement? LeerPayload(string token)
     {
         try
         {
             var payload = token.Split('.')[1].Replace('-', '+').Replace('_', '/');
             payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
             using var json = JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(payload)));
-            return json.RootElement.TryGetProperty("auth", out var auth) && auth.ValueKind == JsonValueKind.String
-                ? auth.GetString()!.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                : [];
+            return json.RootElement.Clone();
         }
         catch
         {
-            return [];
+            return null;
         }
     }
+
+    /// <summary>Roles del claim "auth" de JHipster, separados por espacio (ej. "ROLE_ADMIN ROLE_USER").</summary>
+    private static IEnumerable<string> RolesDelToken(JsonElement? payload) =>
+        payload?.TryGetProperty("auth", out var auth) == true && auth.ValueKind == JsonValueKind.String
+            ? auth.GetString()!.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)
+            : [];
 
     public record DatosSesion(string Token, string Login, string Nombre, DateTimeOffset ExpiraEn);
 }

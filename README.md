@@ -82,7 +82,8 @@ Orden de arranque:
 |---|---|
 | `appsettings.json` | URL del backend (`Api:BaseUrl`) y niveles de log |
 | `Properties/launchSettings.json` | Puerto del front (`http://localhost:5080`) y entorno `Development` |
-| `Program.cs` | Registro de servicios: componentes interactivos, `Sesion`, `ApiClient` y traza de llamadas |
+| `Program.cs` | Registro de servicios: componentes interactivos, autenticación (`JwtAuthenticationStateProvider`), `ApiClient`, `AuthService`, `Notificaciones` y traza de llamadas |
+| `Settings.cs` | Duración de la sesión (30 min sin actividad) y antigüedad para refrescar el token (10 min) |
 
 ---
 
@@ -145,11 +146,20 @@ TiendaTech/
 | Checkout | `/checkout` | Cliente | Delivery o recojo en tienda, dirección o tienda, boleta o factura (RUC), cupón, observaciones y resumen |
 | Pago | `/pago/{id}` | Cliente | Cuenta regresiva de 30 minutos y métodos de pago (pasarela simulada) |
 | MisPedidos | `/mis-pedidos` | Cliente | Listado con estado, total y acceso a pagar los pendientes |
-| PedidoPagina | `/mis-pedidos/{id}` | Cliente | Productos, seguimiento (historial), totales, entrega, pagos y comprobantes |
-| MiCuenta | `/mi-cuenta` | Cliente | Perfil, direcciones y datos de facturación |
+| PedidoPagina | `/mis-pedidos/{id}` | Cliente | Productos, seguimiento, totales, entrega, pagos y comprobantes; **cancelar** si está pendiente y **calificar** productos entregados |
+| ComprobantePagina | `/mis-pedidos/{id}/comprobante/{n}` | Cliente | Boleta, factura o nota de crédito imprimible |
+| MiCuenta | `/mi-cuenta` | Cliente | Perfil; agregar, **editar y eliminar** direcciones y RUC |
+| CambiarClave | `/cuenta/clave` | Con sesión | Cambio de contraseña |
+| GestionPedidos | `/gestion` | Operador, supervisor, admin | Bandeja de pedidos por estado y búsqueda |
+| GestionPedido | `/gestion/pedidos/{id}` | Operador, supervisor, admin | Datos del cliente, seguimiento y acciones según rol: avanzar (operador+), anular o rechazar (supervisor+) |
+| GestionReportes | `/gestion/reportes` | Supervisor, admin | Ventas por tienda y pedidos por estado |
 | NoEncontrado | `/no-encontrado` | Público | Página 404 |
 
-Las páginas de cliente redirigen a `/login?volver=...` si no hay sesión y vuelven a la página original después de ingresar.
+Control de acceso en el front (`RouteGuard`):
+- `@attribute [RequiereSesion]`: exige sesión; sin sesión redirige a `/login?volver=...` y vuelve a la página después de ingresar.
+- `@attribute [RequiereSesion(Roles = Roles.Personal)]`: además exige alguno de los roles; si no lo tiene muestra **Acceso denegado**.
+- El menú se arma por rol con `AuthorizeView Roles="..."`: el cliente ve carrito, Mis pedidos y Mi cuenta; el personal ve **Gestión** (y el supervisor, el reporte) y no ve el carrito.
+- La seguridad real está en el backend: si una llamada no corresponde al rol, la API responde 403 y el front muestra su mensaje.
 
 ---
 
@@ -186,8 +196,15 @@ Las páginas de cliente redirigen a `/login?volver=...` si no hay sesión y vuel
 
 | Clase | Responsabilidad |
 |---|---|
-| `JwtAuthenticationStateProvider` | Estado de la sesión: token, usuario, roles del JWT y vencimiento; se guarda cifrado en el navegador |
-| `RouteGuard` | Exige sesión en las páginas marcadas con `[RequiereSesion]` |
+| `JwtAuthenticationStateProvider` | Estado de la sesión: token, usuario, roles del JWT (claim `auth`), fecha de emisión y vencimiento; se guarda cifrado en el navegador |
+| `RouteGuard` | Exige sesión (y rol, si se indica) en las páginas marcadas con `[RequiereSesion]` |
+| `Roles` | Nombres de los roles y grupos (`Personal`, `Supervision`) usados en páginas y menú |
+| `AccesoDenegado` | Vista que se muestra cuando el rol no permite la página |
+
+Token JWT:
+- **Refresco:** antes de una llamada autenticada, si el token tiene más de 10 minutos, `ApiClient` pide uno nuevo a `POST /api/tienda/sesion/refrescar` (el backend revoca el anterior).
+- **Cierre de sesión:** `AuthService` llama a `POST /api/tienda/sesion/cerrar` para revocar el token y luego limpia el navegador.
+- **401 de la API** (token vencido o revocado): se cierra la sesión y se vuelve a `/login?expired=true`.
 | `SessionTimeoutMonitor` | Reloj de sesión en el menú; al llegar a cero cierra la sesión |
 
 ### Modelos (`Components/Models`)
@@ -218,7 +235,10 @@ Un archivo por clase: records de respuesta de la API (`ProductoCard`, `PedidoDet
 | Carrito | `GET /api/tienda/carrito` · `PUT` / `DELETE /api/tienda/carrito/items/{id}` |
 | Checkout | `GET /api/tienda/perfil`, `/direcciones`, `/facturacion`, `/publico/tiendas`, `/publico/ubigeos` · `POST /api/tienda/checkout/resumen`, `/checkout`, `/direcciones`, `/facturacion` |
 | Pago | `GET /api/tienda/pedidos/{id}` · `POST /api/tienda/pedidos/{id}/pago` |
-| Mis pedidos | `GET /api/tienda/pedidos`, `/pedidos/{id}` |
+| Mis pedidos | `GET /api/tienda/pedidos`, `/pedidos/{id}` · `POST /api/tienda/pedidos/{id}/cancelar`, `/api/tienda/resenas` |
+| Mi cuenta | `PUT` / `DELETE /api/tienda/direcciones/{id}`, `/api/tienda/facturacion/{id}` · `POST /api/account/change-password` |
+| Gestión | `GET /api/tienda/gestion/pedidos`, `/pedidos/{id}`, `/reportes/ventas` · `POST /api/tienda/gestion/pedidos/{id}/avanzar`, `/anular`, `/rechazar` |
+| Sesión | `POST /api/tienda/sesion/refrescar`, `/api/tienda/sesion/cerrar` |
 
 La documentación completa de la API, con ejemplos y códigos de error, está en el README del backend.
 
@@ -244,8 +264,10 @@ El cuerpo del login se oculta y el token no se registra.
 
 | Usuario | Contraseña | Descripción |
 |---|---|---|
-| `jorge.gonzales@example.com` | `user` | Cliente del seed con historial de pedidos |
-| cualquier `<login>@example.com` del seed | `user` | Clientes del seed |
+| `jorge.gonzales@example.com`, `ana.cruz@example.com`, `carlos.gutierrez@example.com`, `paola.diaz@example.com`, `oscar.sanchez@example.com` | `cliente` | Clientes con 5 pedidos cada uno (login = correo, como en el registro) |
+| `operador` | `operador` | Personal: avanza pedidos en Gestión |
+| `supervisor` | `supervisor` | Personal: además anula, registra rechazos y ve el reporte |
+| `admin` | `admin` | Administrador: gestión en el front e interfaz JHipster en http://localhost:9999 |
 | (registro desde la web) | la que elijas | Cliente nuevo, carrito vacío |
 
 Cupón vigente para probar: `BIENVENIDA10` (10 % desde S/ 100).

@@ -36,7 +36,7 @@
     </div>
     <div class="mt-3 d-flex gap-2">
         <button class="btn btn-primary" type="submit" disabled="@guardando">
-            @if (guardando) { <span class="spinner-border spinner-border-sm"></span> } Guardar dirección
+            @if (guardando) { <span class="spinner-border spinner-border-sm"></span> } @(Editar is null ? "Guardar dirección" : "Guardar cambios")
         </button>
         @if (AlCancelar.HasDelegate)
         {
@@ -46,6 +46,8 @@
 </EditForm>
 
 @code {
+    /// <summary>Direccion a editar; null para agregar una nueva.</summary>
+    [Parameter] public DireccionItem? Editar { get; set; }
     [Parameter] public EventCallback<DireccionItem> AlGuardar { get; set; }
     [Parameter] public EventCallback AlCancelar { get; set; }
 
@@ -56,6 +58,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (Editar is not null)
+        {
+            modelo = new DireccionForm
+            {
+                Alias = Editar.Alias, Direccion = Editar.Direccion, Referencia = Editar.Referencia,
+                UbigeoId = Editar.UbigeoId, Predeterminada = Editar.Predeterminada
+            };
+        }
         try { ubigeos = await Api.UbigeosAsync(); }
         catch (ApiException e) { error = e.Message; }
     }
@@ -66,7 +76,7 @@
         error = null;
         try
         {
-            var d = await Api.AgregarDireccionAsync(modelo);
+            var d = Editar is null ? await Api.AgregarDireccionAsync(modelo) : await Api.EditarDireccionAsync(Editar.Id, modelo);
             modelo = new();
             await AlGuardar.InvokeAsync(d);
         }

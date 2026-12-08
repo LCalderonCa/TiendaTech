@@ -40,7 +40,8 @@
                 </div>
             </div>
             <p class="text-muted small mt-3 text-center">
-                Clientes de prueba del seed: <code>&lt;login&gt;@@example.com</code> con contraseña <code>user</code> (por ejemplo <code>jorge.gonzales@example.com</code>). La tienda es para clientes; los usuarios de personal pueden ingresar, pero no tienen carrito ni pedidos.
+                Usuarios de prueba: clientes <code>jorge.gonzales@@example.com</code>, <code>ana.cruz@@example.com</code>, <code>carlos.gutierrez@@example.com</code>, <code>paola.diaz@@example.com</code>, <code>oscar.sanchez@@example.com</code> (contraseña <code>cliente</code>);
+                personal <code>operador</code>/<code>operador</code>, <code>supervisor</code>/<code>supervisor</code>, <code>admin</code>/<code>admin</code>.
             </p>
         </div>
     </div>
@@ -59,7 +60,8 @@
         if (AuthStateProvider.Autenticado) Nav.NavigateTo(Destino);
     }
 
-    private string Destino => !string.IsNullOrEmpty(Volver) && Volver.StartsWith('/') ? Volver : "/";
+    // El personal entra a su panel de gestion; el cliente vuelve a la pagina donde estaba
+    private string Destino => !string.IsNullOrEmpty(Volver) && Volver.StartsWith('/') ? Volver : AuthStateProvider.EsPersonal ? "/gestion" : "/";
 
     private async Task Ingresar()
     {

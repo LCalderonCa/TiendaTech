@@ -1,5 +1,5 @@
 @page "/pago/{Id:long}"
-@attribute [RequiereSesion]
+@attribute [RequiereSesion(Roles = Roles.Cliente)]
 @inject ApiClient Api
 @inject NavigationManager Nav
 

@@ -1,0 +1,185 @@
+@page "/gestion/pedidos/{Id:long}"
+@attribute [RequiereSesion(Roles = Roles.Personal)]
+@inject ApiClient Api
+@inject Notificaciones Notif
+
+<PageTitle>Pedido @detalle?.Pedido.NroPedido - Gestión</PageTitle>
+
+<div class="container py-4">
+    <a href="/gestion" class="small"><i class="bi bi-arrow-left"></i> Gestión de pedidos</a>
+    <Alerta Mensaje="@error" AlCerrar="() => error = null" />
+
+    @if (detalle is null)
+    {
+        if (error is null) { <Esqueleto Tipo="lista" Cantidad="4" /> }
+    }
+    else
+    {
+        var p = detalle.Pedido;
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-3">
+            <div>
+                <h1 class="h3 m-0">Pedido @p.NroPedido</h1>
+                <small class="text-muted">@Formato.Fecha(p.FechaPedido) · @Formato.Entrega(p.TipoEntrega) · @(p.TipoComprobante == "FACTURA" ? "Factura" : "Boleta")</small>
+            </div>
+            <span class="fs-5"><EstadoBadge Estado="@p.Estado" /></span>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card mb-3">
+                    <div class="card-header">Seguimiento</div>
+                    <div class="card-body">
+                        <SeguimientoPedido Estado="@p.Estado" TipoEntrega="@p.TipoEntrega" Historial="p.Historial" />
+                        <ul class="tt-timeline mt-4">
+                            @foreach (var h in p.Historial)
+                            {
+                                <li>
+                                    <div class="d-flex justify-content-between"><EstadoBadge Estado="@h.Estado" /><small class="text-muted">@Formato.Fecha(h.Fecha)</small></div>
+                                    <div class="small mt-1">@h.Comentario</div>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header">Productos</div>
+                    <ul class="list-group list-group-flush">
+                        @foreach (var l in p.Lineas)
+                        {
+                            <li class="list-group-item tt-item">
+                                <ImagenProducto Url="@l.Imagen" Alt="@l.Nombre" Clase="tt-item-img" />
+                                <div class="flex-grow-1"><div class="fw-semibold">@l.Nombre</div><small class="text-muted">SKU @l.Sku · @l.Cantidad u.</small></div>
+                                <div class="fw-bold">@Formato.Soles(l.Subtotal)</div>
+                            </li>
+                        }
+                    </ul>
+                    <div class="card-body text-end">
+                        <div class="small text-muted">Subtotal @Formato.Soles(p.Subtotal) · Descuento @Formato.Soles(p.Descuento) · Envío @Formato.Soles(p.CostoEnvio)</div>
+                        <div class="fw-bold fs-5">Total @Formato.Soles(p.Total)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card mb-3">
+                    <div class="card-body small">
+                        <h2 class="h6">Cliente</h2>
+                        <div class="fw-semibold">@detalle.Cliente</div>
+                        <div><i class="bi bi-envelope"></i> @detalle.Email</div>
+                        @if (detalle.Celular is not null) { <div><i class="bi bi-phone"></i> @detalle.Celular</div> }
+                        <h2 class="h6 mt-3">Entrega</h2>
+                        @if (p.TipoEntrega == "RECOJO_TIENDA") { <div><i class="bi bi-shop"></i> @p.TiendaRecojo</div> }
+                        else if (p.Envio is not null)
+                        {
+                            <div><i class="bi bi-geo-alt"></i> @p.Envio.Direccion</div>
+                            <div>Envío: <EstadoBadge Estado="@p.Envio.Estado" /> @p.Envio.Courier @p.Envio.Tracking</div>
+                        }
+                        @if (!string.IsNullOrEmpty(p.Observaciones)) { <div class="text-muted mt-1">Obs.: @p.Observaciones</div> }
+                        <div class="mt-2 text-muted">Atendido por: @(detalle.AtendidoPor ?? "-")</div>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <h2 class="h6">Acciones</h2>
+                        @if (detalle.Acciones.Count == 0)
+                        {
+                            <p class="small text-muted mb-0">No hay acciones disponibles para este estado o tu rol.</p>
+                        }
+                        @if (detalle.Acciones.Contains("AVANZAR"))
+                        {
+                            if (p.Estado == "EN_PREPARACION" && p.TipoEntrega == "DELIVERY")
+                            {
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6"><input class="form-control form-control-sm" placeholder="Courier (Olva Courier)" @bind="courier" /></div>
+                                    <div class="col-6"><input class="form-control form-control-sm" placeholder="Tracking (automático)" @bind="tracking" /></div>
+                                </div>
+                            }
+                            <button class="btn btn-success w-100 mb-2" disabled="@ocupado" @onclick="Avanzar">
+                                <i class="bi bi-arrow-right-circle"></i> @TextoAvanzar(p)
+                            </button>
+                        }
+                        @if (detalle.Acciones.Contains("ANULAR") || detalle.Acciones.Contains("RECHAZAR"))
+                        {
+                            var anular = detalle.Acciones.Contains("ANULAR");
+                            <hr />
+                            <label class="form-label small">Motivo @(anular ? "de la anulación" : "del rechazo") *</label>
+                            <textarea class="form-control form-control-sm mb-2" rows="2" @bind="motivo"
+                                      placeholder="@(anular ? "Ej.: producto dañado en almacén" : "Ej.: el cliente no recibió el pedido")"></textarea>
+                            <button class="btn btn-outline-danger w-100" disabled="@(ocupado || string.IsNullOrWhiteSpace(motivo))"
+                                    @onclick="() => Cerrar(anular)">
+                                <i class="bi bi-x-octagon"></i> @(anular ? "Anular pedido" : "Registrar rechazo")
+                            </button>
+                            <div class="small text-muted mt-1">Devuelve el stock, reembolsa el pago y emite nota de crédito.</div>
+                        }
+                    </div>
+                </div>
+
+                @if (p.Comprobantes.Count > 0)
+                {
+                    <div class="card">
+                        <div class="card-body small">
+                            <h2 class="h6">Comprobantes</h2>
+                            @foreach (var c in p.Comprobantes)
+                            {
+                                <div class="d-flex justify-content-between">
+                                    <span>@(c.Tipo == "NOTA_CREDITO" ? "Nota de crédito" : c.Tipo == "FACTURA" ? "Factura" : "Boleta") @c.Serie-@c.Numero.ToString("D8")</span>
+                                    <span>@Formato.Soles(c.Total)</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private PedidoGestionDetalle? detalle;
+    private string? error, courier, tracking, motivo;
+    private bool ocupado;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try { detalle = await Api.GestionPedidoAsync(Id); }
+        catch (ApiException e) { error = e.Message; }
+    }
+
+    private static string TextoAvanzar(PedidoDetalle p) => p.Estado switch
+    {
+        "PAGADO" => "Pasar a preparación",
+        "EN_PREPARACION" => p.TipoEntrega == "DELIVERY" ? "Entregar al courier" : "Marcar listo para recojo",
+        _ => "Marcar como entregado"
+    };
+
+    private async Task Avanzar()
+    {
+        ocupado = true;
+        error = null;
+        try
+        {
+            detalle = await Api.AvanzarPedidoAsync(Id, new AvanzarRequest(null, courier, tracking));
+            Notif.Exito($"Pedido actualizado: {Formato.Estado(detalle.Pedido.Estado)}");
+        }
+        catch (ApiException e) { error = e.Message; }
+        finally { ocupado = false; }
+    }
+
+    private async Task Cerrar(bool anular)
+    {
+        ocupado = true;
+        error = null;
+        try
+        {
+            detalle = anular ? await Api.AnularPedidoAsync(Id, motivo!) : await Api.RechazarPedidoAsync(Id, motivo!);
+            motivo = null;
+            Notif.Exito(anular ? "Pedido anulado" : "Rechazo registrado");
+        }
+        catch (ApiException e) { error = e.Message; }
+        finally { ocupado = false; }
+    }
+}

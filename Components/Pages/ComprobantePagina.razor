@@ -1,5 +1,5 @@
 @page "/mis-pedidos/{Id:long}/comprobante/{Indice:int}"
-@attribute [RequiereSesion]
+@attribute [RequiereSesion(Roles = Roles.Cliente)]
 @inject ApiClient Api
 
 <PageTitle>@Titulo - TiendaTech</PageTitle>

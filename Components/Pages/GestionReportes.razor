@@ -1,0 +1,70 @@
+@page "/gestion/reportes"
+@attribute [RequiereSesion(Roles = Roles.Supervision)]
+@inject ApiClient Api
+
+<PageTitle>Reporte de ventas - TiendaTech</PageTitle>
+
+<div class="container py-4">
+    <a href="/gestion" class="small"><i class="bi bi-arrow-left"></i> Gestión de pedidos</a>
+    <h1 class="h3 my-3"><i class="bi bi-bar-chart"></i> Reporte de ventas</h1>
+    <p class="text-muted small">Fuente: vista SQL <code>V_VENTAS_POR_TIENDA</code> (pedidos pagados, en preparación, enviados, listos o entregados).</p>
+    <Alerta Mensaje="@error" />
+
+    @if (reporte is null)
+    {
+        if (error is null) { <Esqueleto Tipo="lista" Cantidad="3" /> }
+    }
+    else
+    {
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between"><span>Ventas por tienda</span><strong>@Formato.Soles(reporte.TotalVentas)</strong></div>
+                    <div class="table-responsive">
+                        <table class="table mb-0 align-middle">
+                            <thead class="table-light"><tr><th>Tienda</th><th class="text-end">Pedidos</th><th class="text-end">Unidades</th><th class="text-end">Ventas</th><th class="text-end">Ticket prom.</th></tr></thead>
+                            <tbody>
+                                @foreach (var v in reporte.PorTienda)
+                                {
+                                    var pct = reporte.TotalVentas == 0 ? 0 : (int)Math.Round(v.TotalVentas * 100 / reporte.TotalVentas);
+                                    <tr>
+                                        <td>
+                                            @v.Tienda
+                                            <div class="progress mt-1" style="height: 6px"><div class="progress-bar" style="width: @(pct)%"></div></div>
+                                        </td>
+                                        <td class="text-end">@v.Pedidos</td>
+                                        <td class="text-end">@v.Unidades</td>
+                                        <td class="text-end fw-semibold">@Formato.Soles(v.TotalVentas)</td>
+                                        <td class="text-end">@Formato.Soles(v.TicketPromedio)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-header">Pedidos por estado</div>
+                    <ul class="list-group list-group-flush">
+                        @foreach (var e in reporte.PorEstado)
+                        {
+                            <li class="list-group-item d-flex justify-content-between"><EstadoBadge Estado="@e.Estado" /><span class="fw-semibold">@e.Cantidad</span></li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private ReporteVentas? reporte;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { reporte = await Api.ReporteVentasAsync(); }
+        catch (ApiException e) { error = e.Message; }
+    }
+}

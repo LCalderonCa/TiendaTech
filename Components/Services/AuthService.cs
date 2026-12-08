@@ -35,15 +35,23 @@ public class AuthService(HttpClient http, JwtAuthenticationStateProvider auth, A
                      ?? throw new ApiException("No se pudo leer la cuenta", 500);
 
         await auth.MarkUserAsAuthenticatedAsync(token, cuenta.Login, cuenta.FirstName ?? cuenta.Login);
-        try
+        if (auth.EsCliente)
         {
-            auth.ActualizarCarrito((await api.CarritoAsync()).CantidadActiva);
-        }
-        catch (ApiException)
-        {
-            // usuarios sin perfil de cliente (empleados) no tienen carrito
+            try
+            {
+                auth.ActualizarCarrito((await api.CarritoAsync()).CantidadActiva);
+            }
+            catch (ApiException)
+            {
+                // sin carrito todavia
+            }
         }
     }
 
-    public Task LogoutAsync() => auth.MarkUserAsLoggedOutAsync();
+    /// <summary>Revoca el token en el backend y limpia la sesion del navegador.</summary>
+    public async Task LogoutAsync()
+    {
+        await api.CerrarSesionAsync();
+        await auth.MarkUserAsLoggedOutAsync();
+    }
 }

@@ -39,6 +39,11 @@
                     <li class="nav-item">
                         <NavLink class="nav-link" href="catalogo?ofertas=true" @onclick="CerrarMenus"><i class="bi bi-tag"></i> Ofertas</NavLink>
                     </li>
+                    <AuthorizeView Roles="@Roles.Personal">
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="gestion" @onclick="CerrarMenus"><i class="bi bi-clipboard-check"></i> Gestión</NavLink>
+                        </li>
+                    </AuthorizeView>
                 </ul>
 
                 <form class="d-flex flex-grow-1 me-lg-3 my-2 my-lg-0" @onsubmit="Buscar" @onsubmit:preventDefault>
@@ -57,8 +62,20 @@
                                 @if (usuarioAbierto)
                                 {
                                     <div class="dropdown-menu dropdown-menu-end show">
-                                        <NavLink class="dropdown-item" href="mis-pedidos" @onclick="CerrarMenus"><i class="bi bi-bag-check"></i> Mis pedidos</NavLink>
-                                        <NavLink class="dropdown-item" href="mi-cuenta" @onclick="CerrarMenus"><i class="bi bi-person-gear"></i> Mi cuenta</NavLink>
+                                        @if (AuthStateProvider.EsCliente)
+                                        {
+                                            <NavLink class="dropdown-item" href="mis-pedidos" @onclick="CerrarMenus"><i class="bi bi-bag-check"></i> Mis pedidos</NavLink>
+                                            <NavLink class="dropdown-item" href="mi-cuenta" @onclick="CerrarMenus"><i class="bi bi-person-gear"></i> Mi cuenta</NavLink>
+                                        }
+                                        @if (AuthStateProvider.EsPersonal)
+                                        {
+                                            <NavLink class="dropdown-item" href="gestion" Match="NavLinkMatch.All" @onclick="CerrarMenus"><i class="bi bi-clipboard-check"></i> Gestión de pedidos</NavLink>
+                                        }
+                                        @if (AuthStateProvider.EsSupervisor)
+                                        {
+                                            <NavLink class="dropdown-item" href="gestion/reportes" @onclick="CerrarMenus"><i class="bi bi-bar-chart"></i> Reporte de ventas</NavLink>
+                                        }
+                                        <NavLink class="dropdown-item" href="cuenta/clave" @onclick="CerrarMenus"><i class="bi bi-key"></i> Cambiar contraseña</NavLink>
                                         <div class="dropdown-divider"></div>
                                         <button class="dropdown-item" @onclick="CerrarSesion"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
                                     </div>
@@ -71,6 +88,8 @@
                             </li>
                         </NotAuthorized>
                     </AuthorizeView>
+                    @if (!AuthStateProvider.EsPersonal)
+                    {
                     <li class="nav-item">
                         <NavLink class="nav-link position-relative" href="carrito" @onclick="CerrarMenus" aria-label="Carrito">
                             <i class="bi bi-cart3 fs-5"></i>
@@ -80,6 +99,7 @@
                             }
                         </NavLink>
                     </li>
+                    }
                 </ul>
             </div>
         </div>
@@ -100,7 +120,7 @@
         {
             categorias = await Api.CategoriasAsync();
             var state = await AuthStateProvider.GetAuthenticationStateAsync();
-            if (state.User.Identity?.IsAuthenticated == true)
+            if (state.User.IsInRole(Roles.Cliente))
             {
                 AuthStateProvider.ActualizarCarrito((await Api.CarritoAsync()).CantidadActiva);
             }
