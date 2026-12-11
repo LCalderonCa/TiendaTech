@@ -5,8 +5,19 @@ Consume la API RESTful del backend JHipster y cubre el proceso de compra complet
 carrito, checkout, pago y seguimiento de pedidos.
 
 > Curso: Desarrollo de Servicios Web
-> Repositorio del front: `<<ENLACE DEL REPOSITORIO FRONT>>`
-> Repositorio del backend (requerido): `<<ENLACE DEL REPOSITORIO BACKEND>>`
+> Repositorio del front: https://github.com/LCalderonCa/TiendaTech
+> Repositorio del backend (requerido): https://github.com/LCalderonCa/commerce-app
+
+**Integrantes:** Lucio Calderón Cáceres · Jairo Aranya Haman · Gino Llanes Calero · Esteffen Medina Silva · Edwin Cristhian Huertas Arriaga
+
+## Revisión rápida
+
+| Qué | Dónde / credenciales |
+| --- | --- |
+| Requisito | Backend levantado en http://localhost:9999 (ver README del backend) |
+| Levantar el front | `dotnet run` → **http://localhost:5080** |
+| Clientes | `jorge.gonzales@example.com`, `ana.cruz@example.com`, `carlos.gutierrez@example.com`, `paola.diaz@example.com`, `oscar.sanchez@example.com` → contraseña `cliente` |
+| Personal | `operador`/`operador` (avanza pedidos) · `supervisor`/`supervisor` (anula, rechaza, reporte) · `admin`/`admin` |
 
 ---
 
